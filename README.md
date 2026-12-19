@@ -6,7 +6,17 @@ The Earth's surface is a composition of spatial fields. This demo turns whatever
 into its spatial power spectrum, and plays that spectrum as sound. Zooming out reveals low spatial frequencies
 (low pitch); zooming in reveals high spatial frequencies (high pitch). A desert rumbles, a city hisses.
 
-Everything runs client-side in a single `index.html` — no build step, no backend.
+Everything runs client-side as a static site — no build step, no backend.
+
+**Two modes.** *Explore* (default) is for everyone: a big Listen button, places, a one-sentence explanation of
+what you hear and a "sound fingerprint". *Studio* reveals the analysis plots and sound-design controls for
+musicians and researchers. Every view has a **permalink** (URL hash) that reopens the exact place, layer, line and
+sound settings; the Share buttons copy it.
+
+**Code layout** (plain `<script>` files sharing one scope, loaded in this order): `js/engine.js` (one shared
+AudioContext, iOS workarounds, one sound at a time) · `js/map.js` · `js/analysis.js` (FFT, field analysis) ·
+`js/fields.js` (data layers, SatCLIP worker) · `js/audio.js` (Area sound) · `js/plots.js` · `js/area.js` ·
+`js/line.js` (Line tab) · `js/tabs.js` · `js/explore.js` (Explore/Studio, explanations) · `js/state.js` (permalinks).
 
 ## How it works
 

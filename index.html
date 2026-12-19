@@ -6,155 +6,108 @@
 <title>Rumbles of the Earth</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<style>
-  :root { --bg:#111418; --panel:#181c22; --fg:#e6e8eb; --muted:#8a929c; --accent:#f0a742; }
-  * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
-    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #app { display:grid; grid-template-columns: 1fr 380px; height:100%; }
-  #mapwrap { position:relative; }
-  #map { position:absolute; inset:0; }
-  #roi { position:absolute; border:1px dashed rgba(240,167,66,.8); pointer-events:none;
-    box-shadow: 0 0 0 9999px rgba(0,0,0,.18); }
-  #panel { background:var(--panel); padding:14px 16px; overflow-y:auto; display:flex;
-    flex-direction:column; gap:12px; }
-  h1 { font-size:18px; margin:0; letter-spacing:.02em; }
-  h1 span { color:var(--accent); }
-  .sub { color:var(--muted); font-size:12px; margin-top:2px; }
-  label { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; }
-  label .v { color:var(--muted); font-variant-numeric:tabular-nums; min-width:44px; text-align:right; }
-  input[type=range] { flex:1; }
-  select, button { background:#232932; color:var(--fg); border:1px solid #333b46; border-radius:6px;
-    padding:6px 10px; font:inherit; cursor:pointer; }
-  button:hover { border-color:var(--accent); }
-  #play { font-size:16px; padding:10px; background:var(--accent); color:#111; border:none; font-weight:600; }
-  #play.on { background:#2d333c; color:var(--fg); }
-  .tour { display:flex; flex-wrap:wrap; gap:6px; }
-  .tour button { padding:4px 8px; font-size:12px; }
-  canvas.plot { width:100%; background:#0d1014; border-radius:6px; display:block; }
-  .stats { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:12px;
-    font-variant-numeric:tabular-nums; }
-  .stats b { color:var(--accent); font-weight:600; }
-  .row { display:flex; gap:8px; align-items:center; }
-  .row > * { flex:1; }
-  .hint { color:var(--muted); font-size:11px; }
-  .section { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:-6px; }
-  button, select, input { touch-action: manipulation; }
-  #panel > * { flex-shrink:0; }
-  #astatus { font-size:11px; color:var(--muted); text-align:center; margin-top:-6px; }
-  [hidden], #fstatus:empty, #legend:empty { display:none !important; }
-  #fstatus.err { color:#e8735a; }
-  #loadaef { background:#2b3a2f; border-color:#4b7a55; }
-  .legend { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:11px; color:var(--muted); margin-top:-4px; }
-  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
-  .legend .bar { width:100%; height:10px; border-radius:3px; }
-  .legend .ends { width:100%; display:flex; justify-content:space-between; margin-top:-2px; }
-
-  /* phones / narrow screens: map on top, controls scroll below */
-  @media (max-width: 800px) {
-    html, body { height:100%; overflow:hidden; }
-    #app { grid-template-columns: 1fr; grid-template-rows: 52vh 1fr; grid-template-rows: 52dvh 1fr; height:100vh; height:100dvh; }
-    #panel { padding:10px 12px 24px; gap:10px; }
-    #panel > div:first-child .sub { display:none; }
-    #play { position:sticky; top:-10px; z-index:2; box-shadow:0 4px 10px rgba(0,0,0,.4); }
-    h1 { font-size:16px; }
-    .tour { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; }
-    .tour button { white-space:nowrap; flex:0 0 auto; }
-    input[type=range] { height:28px; }
-  }
-
-  /* tabs */
-  .tabs { display:flex; border:1px solid #333b46; border-radius:8px; overflow:hidden; }
-  .tabs button { flex:1; border:0; border-radius:0; background:#14181d; color:var(--muted); padding:8px; font-weight:600; }
-  .tabs button.on { background:#2a313b; color:var(--fg); }
-  .tabpane { display:flex; flex-direction:column; gap:12px; }
-  .tabpane > * { flex-shrink:0; }
-  /* line tab */
-  .ln-muted { color:var(--muted); font-size:12px; }
-  .ln-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .ln-seg { display:inline-flex; border:1px solid #333b46; border-radius:6px; overflow:hidden; }
-  .ln-seg button { border:0; border-radius:0; padding:5px 12px; color:var(--muted); background:#232932; }
-  .ln-seg button.on { background:#3a424d; color:var(--fg); }
-  #tab-line button.on { border-color:var(--accent); }
-  #ln-play { font-size:16px; padding:10px; background:var(--accent); color:#111; border:none; font-weight:600; }
-  #ln-play.on { background:#2d333c; color:var(--fg); }
-  .ln-stats { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; font-size:12px; font-variant-numeric:tabular-nums; }
-  .ln-stats span { color:var(--muted); }
-  #tab-line .section small { text-transform:none; letter-spacing:0; float:right; }
-  #ln-hint { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#0b0e12e6; border:1px solid #333b46; border-radius:8px; padding:6px 12px; font-size:12.5px; display:none; z-index:3; }
-</style>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2215%22 fill=%22%23f0a742%22/%3E%3Cpath d=%22M4 17 Q8 9 12 17 T20 17 T28 17%22 stroke=%22%23111%22 stroke-width=%222.5%22 fill=%22none%22/%3E%3C/svg%3E">
 </head>
 <body>
 <div id="app">
   <div id="mapwrap"><div id="map"></div><div id="roi"></div><div id="ln-hint"></div></div>
   <div id="panel">
-    <div>
-      <h1>Rumbles of the <span>Earth</span></h1>
-      <div class="sub">The map view, as spatial frequencies, as sound. Zoom out to go lower, zoom in to go higher.</div>
+    <div class="head">
+      <div>
+        <h1>Rumbles of the <span>Earth</span></h1>
+        <div class="sub explore">Hear the shapes of the Earth: zoom out for a deep rumble, zoom in for a bright hiss.</div>
+        <div class="sub studio">Spatial spectra of Earth fields as sound: one zoom level = s octaves.</div>
+      </div>
+      <div class="modes" id="modes" title="Explore: simple. Studio: sound design and export for musicians.">
+        <button data-mode="explore" class="on">Explore</button><button data-mode="studio">Studio</button>
+      </div>
     </div>
 
-    <div class="tabs" id="tabs"><button data-t="area" class="on">◼ Area</button><button data-t="line">╱ Line</button></div>
+    <div class="tabs" id="tabs"><button data-t="area" class="on" title="Listen to the square in the middle of the map">◼ Area</button><button data-t="line" title="Listen along a line across a landscape">╱ Line</button></div>
 
+    <!-- ============================================================ AREA -->
     <div id="tab-area" class="tabpane">
-    <button id="play">▶ Listen</button>
-    <div id="astatus">audio: off</div>
+      <button id="play">▶ Listen</button>
+      <div id="astatus" class="studio">audio: off</div>
+      <div id="explain" class="explain"></div>
 
-    <div class="section">Analyze</div>
-    <select id="field">
-      <option value="rgb">Basemap pixels (RGB, live)</option>
-      <option value="lc">Land cover 2024 (8 classes, one-hot)</option>
-      <option value="lst">Mean land surface temperature 2024</option>
-      <option value="aef">AlphaEarth embeddings 2024 (64-d, on demand)</option>
-      <option value="satclip">SatCLIP location embeddings (256-d, computed live)</option>
-    </select>
-    <div class="row" id="aefrow" hidden>
-      <button id="loadaef">⤓ Load AlphaEarth for this view</button>
-      <select id="aefbands" style="flex:0 0 auto" title="Each band is a separate ~0.7 MB tile in the COG">
-        <option value="4">4 bands · ~3 MB</option>
-        <option value="8" selected>8 bands · ~6 MB</option>
-        <option value="16">16 bands · ~12 MB</option>
-        <option value="64">all 64 · ~45 MB</option>
+      <div class="section">Listen to</div>
+      <div class="chips" id="fieldchips">
+        <button data-f="rgb" class="on">🛰 Satellite image</button>
+        <button data-f="lc">🌳 Land cover</button>
+        <button data-f="lst">🌡 Temperature</button>
+        <button data-f="aef">🧠 AlphaEarth AI</button>
+        <button data-f="satclip">🌐 SatCLIP AI</button>
+      </div>
+      <select id="field" hidden>
+        <option value="rgb">Basemap pixels (RGB, live)</option>
+        <option value="lc">Land cover 2024 (8 classes, one-hot)</option>
+        <option value="lst">Mean land surface temperature 2024</option>
+        <option value="aef">AlphaEarth embeddings 2024 (64-d, on demand)</option>
+        <option value="satclip">SatCLIP location embeddings (256-d, computed live)</option>
       </select>
-    </div>
-    <div id="fstatus" class="hint"></div>
-    <div id="legend" class="legend"></div>
-    <label id="opacityrow" hidden>Overlay opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85"><span class="v" id="opacity_v"></span></label>
+      <div class="row" id="aefrow" hidden>
+        <button id="loadaef">⤓ Load AlphaEarth for this view</button>
+        <select id="aefbands" class="studio" style="flex:0 0 auto" title="Each band is a separate ~0.7 MB tile in the COG">
+          <option value="4">4 bands · ~3 MB</option>
+          <option value="8" selected>8 bands · ~6 MB</option>
+          <option value="16">16 bands · ~12 MB</option>
+          <option value="64">all 64 · ~45 MB</option>
+        </select>
+      </div>
+      <div id="fstatus" class="hint"></div>
+      <div id="legend" class="legend"></div>
 
-    <div class="section">Basemap</div>
-    <select id="source">
-      <option value="esri">Esri World Imagery (XYZ tiles)</option>
-      <option value="s2">Sentinel-2 cloudless 2020 (EOX WMS)</option>
-      <option value="osm">OpenStreetMap (XYZ tiles)</option>
-    </select>
+      <div class="section">Go to</div>
+      <div class="tour" id="tour"></div>
 
-    <div class="section">Go to</div>
-    <div class="tour" id="tour"></div>
+      <div class="explore">
+        <div class="section">Sound fingerprint</div>
+        <canvas id="fp" class="plot" width="700" height="150"></canvas>
+        <div class="fp-axis"><span>deep · large shapes</span><span>high · fine details</span></div>
+      </div>
 
-    <div class="section">Radial power spectrum (log-log)</div>
-    <canvas id="psd" class="plot" width="700" height="360"></canvas>
-    <div class="row">
-      <canvas id="psd2d" class="plot" width="256" height="256" style="max-width:150px"></canvas>
-      <div class="stats" id="stats"></div>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><span class="v" id="vol_v"></span></label>
+      <div class="row">
+        <button id="wav">⬇ Save sound</button>
+        <button class="sharebtn">🔗 Share this place</button>
+      </div>
+
+      <details class="studio" open>
+        <summary>Analysis</summary>
+        <div class="section">Radial power spectrum (log-log)</div>
+        <canvas id="psd" class="plot" width="700" height="360"></canvas>
+        <div class="row">
+          <canvas id="psd2d" class="plot" width="256" height="256" style="max-width:150px"></canvas>
+          <div class="stats" id="stats"></div>
+        </div>
+        <label id="opacityrow" hidden>Overlay opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85"><span class="v" id="opacity_v"></span></label>
+        <div class="section">Basemap</div>
+        <select id="source">
+          <option value="esri">Esri World Imagery (XYZ tiles)</option>
+          <option value="s2">Sentinel-2 cloudless 2020 (EOX WMS)</option>
+          <option value="osm">OpenStreetMap (XYZ tiles)</option>
+        </select>
+      </details>
+
+      <details class="studio" open>
+        <summary>Sound design</summary>
+        <label>Base pitch (Hz) <input id="base" type="range" min="20" max="300" step="5" value="40"><span class="v" id="base_v"></span></label>
+        <label>Pitch compression s <input id="comp" type="range" min="0.15" max="0.5" step="0.01" value="0.3"><span class="v" id="comp_v"></span></label>
+        <label>Whitening α <input id="alpha" type="range" min="0" max="3" step="0.1" value="1.5"><span class="v" id="alpha_v"></span></label>
+        <label>Loudness ∝ variance <input id="varloud" type="checkbox" checked style="flex:0"></label>
+        <div class="hint">
+          Pipeline: the square in the middle of the map → N×N×C field (basemap RGB, one-hot land cover, temperature, or
+          64-d embeddings) → per-channel mean removal + Hann window → 2D FFT →
+          power summed over channels → radial average P(k). Spatial frequency k (cycles/m) maps to audio as
+          f = f₀ · (k / 5·10⁻⁸ m⁻¹)<sup>s</sup> with f₀ = base pitch, so one zoom level shifts pitch by s octaves.
+          Sound = P(k)·k<sup>α</sup> as a spectrum with random phases, inverse FFT, looped.
+        </div>
+      </details>
     </div>
 
-    <div class="section">Sonification</div>
-    <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><span class="v" id="vol_v"></span></label>
-    <label>Base pitch (Hz) <input id="base" type="range" min="20" max="300" step="5" value="40"><span class="v" id="base_v"></span></label>
-    <label>Pitch compression s <input id="comp" type="range" min="0.15" max="0.5" step="0.01" value="0.3"><span class="v" id="comp_v"></span></label>
-    <label>Whitening α <input id="alpha" type="range" min="0" max="3" step="0.1" value="1.5"><span class="v" id="alpha_v"></span></label>
-    <label>Loudness ∝ variance <input id="varloud" type="checkbox" checked style="flex:0"></label>
-    <div class="row">
-      <button id="wav">⬇ Download 5 s WAV</button>
-    </div>
-    <div class="hint">
-      Pipeline: the square in the middle of the map → N×N×C field (basemap RGB, one-hot land cover, temperature, or
-      64-d embeddings) → per-channel mean removal + Hann window → 2D FFT →
-      power summed over channels → radial average P(k). Spatial frequency k (cycles/m) maps to audio as
-      f = f₀ · (k / 5·10⁻⁸ m⁻¹)<sup>s</sup> with f₀ = base pitch, so one zoom level shifts pitch by s octaves.
-      Sound = P(k)·k<sup>α</sup> as a spectrum with random phases, inverse FFT, looped.
-    </div>
-    </div>
-
+    <!-- ============================================================ LINE -->
     <div id="tab-line" class="tabpane" hidden>
       <button id="ln-play">▶ Listen</button>
       <div id="ln-status" class="hint" style="text-align:center;margin-top:-6px"></div>
@@ -164,1187 +117,57 @@
         <select id="ln-preset" style="flex:1"></select>
         <button id="ln-draw">✎ Draw line</button>
       </div>
-      <div class="ln-row"><span class="ln-muted">signal</span>
-        <div class="ln-seg" id="ln-sig"><button data-s="elev" class="on">Elevation</button><button data-s="img" title="brightness of the selected basemap along the line">Basemap brightness</button></div></div>
-      <div class="hint">Draw a line across a landscape (or drag its ends). Its elevation profile becomes a waveform; its spatial rhythms become pitches.</div>
+      <div class="ln-row"><span class="ln-muted">listen to</span>
+        <div class="ln-seg" id="ln-sig"><button data-s="elev" class="on">⛰ Elevation</button><button data-s="img" title="brightness of the selected basemap along the line">🛰 Image brightness</button></div></div>
+      <div class="hint explore">Draw a line across a landscape, or drag its ends. The shape of the land along the line becomes the shape of the sound wave.</div>
 
-    <div><div class="section"><span id="ln-plabel">Elevation profile</span> <small id="ln-pinfo"></small></div><canvas id="ln-prof" class="plot" style="height:130px"></canvas></div>
-    <div><div class="section">Spatial spectrum <small>click a peak to isolate it</small></div><canvas id="ln-spec" class="plot" style="height:130px"></canvas></div>
-    <div class="ln-stats" id="ln-stats"></div>
+      <div><div class="section"><span id="ln-plabel">Elevation profile</span> <small id="ln-pinfo"></small></div><canvas id="ln-prof" class="plot" style="height:130px"></canvas></div>
 
-    <div><div class="section">Sound</div>
-      <div class="ln-row" style="margin-bottom:8px">
-        <div class="ln-seg" id="ln-mode">
-          <button data-m="loop" class="on" title="the whole profile as one cycle of a waveform">Wave</button>
-          <button data-m="tone" title="only the selected spectral peak (with its natural beating)">Tone</button>
-          <button data-m="sweep" title="pitch follows elevation while travelling along the line">Sweep</button>
+      <div class="row">
+        <button id="ln-wav">⬇ Save sound</button>
+        <button class="sharebtn">🔗 Share this line</button>
+      </div>
+
+      <details class="studio" open>
+        <summary>Spectrum</summary>
+        <div class="section">Spatial spectrum <small>click a peak to isolate it</small></div>
+        <canvas id="ln-spec" class="plot" style="height:130px"></canvas>
+        <div class="ln-stats" id="ln-stats"></div>
+      </details>
+
+      <details class="studio" open>
+        <summary>Sound design</summary>
+        <div class="ln-row" style="margin-bottom:8px">
+          <div class="ln-seg" id="ln-mode">
+            <button data-m="loop" class="on" title="the whole profile as one cycle of a waveform">Wave</button>
+            <button data-m="tone" title="only the selected spectral peak (with its natural beating)">Tone</button>
+            <button data-m="sweep" title="pitch follows elevation while travelling along the line">Sweep</button>
+          </div>
+          <label class="ln-muted">note <select id="ln-note"></select></label>
         </div>
-        <label class="ln-muted">note <select id="ln-note"></select></label>
-      </div>
-      <div class="ln-row muted" style="margin-bottom:8px">
-        <label>length <input type="range" id="ln-dur" min="0.5" max="10" step="0.5" value="3"> <b id="ln-durv" style="color:var(--text)">3 s</b></label>
-      </div>
-      <div class="ln-muted" id="ln-mapdesc" style="margin-bottom:8px"></div>
-      <div class="ln-row">
-        <button id="ln-wav">⬇ Download WAV</button>
-        <button id="ln-json">⬇ Metadata (JSON)</button>
-      </div>
+        <div class="ln-row muted" style="margin-bottom:8px">
+          <label>length <input type="range" id="ln-dur" min="0.5" max="10" step="0.5" value="3"> <b id="ln-durv" style="color:var(--text)">3 s</b></label>
+        </div>
+        <div class="ln-muted" id="ln-mapdesc" style="margin-bottom:8px"></div>
+        <div class="ln-row"><button id="ln-json">⬇ Metadata (JSON)</button></div>
+      </details>
+      <div class="ln-muted" style="font-size:11px">Elevation: AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1, USGS 3DEP and others), sampled at the finest tile level that fits the line.
+        Exported WAV files carry the line's coordinates in their metadata.</div>
     </div>
-    <div class="ln-muted" style="font-size:11px">Elevation: AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1, USGS 3DEP and others), sampled at the finest tile level that fits the line.
-      Exported WAV files carry the line's coordinates in their metadata.</div>
-    </div>
+    <div id="toast"></div>
   </div>
 </div>
 
-<script>
-// ---------------------------------------------------------------- sources
-const SOURCES = {
-  esri: { tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-          tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
-  s2:   { tiles: ['https://tiles.maps.eox.at/wms?service=WMS&version=1.1.1&request=GetMap&layers=s2cloudless-2020_3857&styles=&format=image/jpeg&srs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}'],
-          tileSize: 256, maxzoom: 15, attribution: 'Sentinel-2 cloudless 2020 © EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)' },
-  osm:  { tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-          tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' },
-};
-
-const TOUR = [
-  ['Bonn', [7.0982, 50.7339], 13],
-  ['Great Sand Sea', [25.5, 26.0], 11],
-  ['Tokyo', [139.767, 35.681], 14],
-  ['Manhattan', [-73.985, 40.758], 14],
-  ['Amazon', [-62.0, -3.4], 10],
-  ['Iowa fields', [-93.6, 42.0], 13],
-  ['Alps', [7.66, 45.98], 11],
-  ['Ganges delta', [89.5, 22.0], 8],
-  ['Whole Earth', [10, 20], 1.5],
-];
-
-const map = new maplibregl.Map({
-  container: 'map',
-  style: { version: 8, sources: {}, layers: [] },
-  center: [7.0982, 50.7339], zoom: 12,
-  preserveDrawingBuffer: true,   // so we can read the rendered pixels
-  attributionControl: { compact: true },
-  maxPitch: 0, dragRotate: false,
-});
-map.touchZoomRotate.disableRotation();
-map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
-
-function setSource(key) {
-  if (map.getLayer('base')) map.removeLayer('base');
-  if (map.getSource('base')) map.removeSource('base');
-  map.addSource('base', { type: 'raster', ...SOURCES[key] });
-  map.addLayer({ id: 'base', type: 'raster', source: 'base' }, map.getLayer('field') ? 'field' : map.getLayer('ln-casing') ? 'ln-casing' : undefined);
-}
-map.on('load', () => { setSource('esri'); });
-document.getElementById('source').onchange = e => setSource(e.target.value);
-
-const tourEl = document.getElementById('tour');
-for (const [name, center, zoom] of TOUR) {
-  const b = document.createElement('button');
-  b.textContent = name;
-  b.onclick = () => map.flyTo({ center, zoom, duration: 6000, essential: true });
-  tourEl.appendChild(b);
-}
-
-// ---------------------------------------------------------------- FFT
-// in-place iterative radix-2 complex FFT; inverse=true gives unscaled inverse
-function fft(re, im, inverse = false) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = 2 * Math.PI / len * (inverse ? 1 : -1);
-    const wlr = Math.cos(ang), wli = Math.sin(ang), h = len >> 1;
-    for (let i = 0; i < n; i += len) {
-      let wr = 1, wi = 0;
-      for (let j = 0; j < h; j++) {
-        const a = i + j, b = a + h;
-        const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
-        re[b] = re[a] - xr; im[b] = im[a] - xi;
-        re[a] += xr; im[a] += xi;
-        const t = wr * wlr - wi * wli; wi = wr * wli + wi * wlr; wr = t;
-      }
-    }
-  }
-}
-
-// FFT plans (window, radial bins) per grid size
-const plans = {};
-function plan(N) {
-  if (plans[N]) return plans[N];
-  const R = N / 2;
-  const hann = new Float64Array(N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)));
-  const radIdx = new Int32Array(N * N), radCount = new Float64Array(R + 1);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const fx = x < R ? x : x - N, fy = y < R ? y : y - N;
-    const r = Math.round(Math.hypot(fx, fy));
-    radIdx[y * N + x] = r <= R ? r : -1;
-    if (r <= R) radCount[r]++;
-  }
-  return plans[N] = { hann, radIdx, radCount };
-}
-
-// A "field" is what we analyze: { N, C, data: Float32Array(N*N*C) pixel-interleaved,
-//   valid: Uint8Array(N*N) | null, scale, mpp (ground m per grid px), corners, overlay canvas | null }
-// Returns { P (radial, length R+1), P2 (2D), variance, mpp, N, R }
-function analyze(f) {
-  const { N, C, data, valid, scale } = f, R = N / 2, { hann, radIdx, radCount } = plan(N);
-  const P2 = new Float64Array(N * N);
-  const re = new Float64Array(N * N), im = new Float64Array(N * N);
-  const rowR = new Float64Array(N), rowI = new Float64Array(N);
-  let nValid = 0;
-  for (let i = 0; i < N * N; i++) if (!valid || valid[i]) nValid++;
-  let variance = 0;
-  if (nValid < 16) return { P: new Float64Array(R + 1).fill(1e-30), P2, variance: 0, mpp: f.mpp, N, R };
-  for (let c = 0; c < C; c++) {
-    let mean = 0;
-    for (let i = 0; i < N * N; i++) if (!valid || valid[i]) mean += data[i * C + c];
-    mean /= nValid;
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const v = (!valid || valid[i]) ? (data[i * C + c] - mean) * scale : 0;   // gaps → mean
-      variance += v * v;
-      re[i] = v * hann[x] * hann[y]; im[i] = 0;
-    }
-    for (let y = 0; y < N; y++) {                       // rows
-      const o = y * N;
-      for (let x = 0; x < N; x++) { rowR[x] = re[o + x]; rowI[x] = im[o + x]; }
-      fft(rowR, rowI);
-      for (let x = 0; x < N; x++) { re[o + x] = rowR[x]; im[o + x] = rowI[x]; }
-    }
-    for (let x = 0; x < N; x++) {                       // cols
-      for (let y = 0; y < N; y++) { rowR[y] = re[y * N + x]; rowI[y] = im[y * N + x]; }
-      fft(rowR, rowI);
-      for (let y = 0; y < N; y++) { const i = y * N + x; P2[i] += rowR[y] * rowR[y] + rowI[y] * rowI[y]; }
-    }
-  }
-  variance /= C * nValid;
-  const P = new Float64Array(R + 1);
-  for (let i = 0; i < N * N; i++) { const r = radIdx[i]; if (r >= 0) P[r] += P2[i]; }
-  for (let r = 0; r <= R; r++) P[r] /= radCount[r];
-  return { P, P2, variance, mpp: f.mpp, N, R };
-}
-
-// ---------------------------------------------------------------- geometry of the analysis square
-const R_EARTH = 6378137, HALF = Math.PI * R_EARTH;
-const toMerc = (lng, lat) => [lng * HALF / 180, Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * R_EARTH];
-const fromMerc = (x, y) => [x / HALF * 180, (2 * Math.atan(Math.exp(y / R_EARTH)) - Math.PI / 2) * 180 / Math.PI];
-const clampM = v => Math.max(-HALF, Math.min(HALF, v));
-function roi() {
-  const el = map.getContainer(), W = el.clientWidth, H = el.clientHeight, S = Math.min(W, H) * 0.9;
-  const tl = map.unproject([(W - S) / 2, (H - S) / 2]), br = map.unproject([(W + S) / 2, (H + S) / 2]);
-  let [x0, y1] = toMerc(tl.lng, tl.lat), [x1, y0] = toMerc(br.lng, br.lat);
-  [x0, x1, y0, y1] = [x0, x1, y0, y1].map(clampM);
-  const [, latC] = fromMerc(0, (y0 + y1) / 2);
-  const widthM = (x1 - x0) * Math.cos(latC * Math.PI / 180);       // ground metres
-  const [w, n] = fromMerc(x0, y1), [e, s] = fromMerc(x1, y0);
-  return { W, H, S, x0, y0, x1, y1, widthM, corners: [[w, n], [e, n], [e, s], [w, s]] };
-}
-// lon/lat of grid-cell centres (row 0 = north)
-function gridLonLat(g, N) {
-  const lon = new Float64Array(N * N), lat = new Float64Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const [a, b] = fromMerc(g.x0 + (i + 0.5) / N * (g.x1 - g.x0), g.y1 - (j + 0.5) / N * (g.y1 - g.y0));
-    lon[j * N + i] = a; lat[j * N + i] = b;
-  }
-  return { lon, lat };
-}
-
-function loadImg(url) {
-  return new Promise((res, rej) => {
-    const im = new Image(); im.crossOrigin = 'anonymous';
-    im.onload = () => res(im); im.onerror = () => rej(new Error('image request failed'));
-    im.src = url;
-  });
-}
-function imgPixels(im, N) {
-  const c = document.createElement('canvas'); c.width = c.height = N;
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(im, 0, 0, N, N);
-  return x.getImageData(0, 0, N, N).data;
-}
-function newCanvas(N) { const c = document.createElement('canvas'); c.width = c.height = N; return c; }
-const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-
-// ---------------------------------------------------------------- field: basemap pixels
-const grab = newCanvas(256);
-const gctx = grab.getContext('2d', { willReadFrequently: true });
-function fieldRGB() {
-  const N = 256, g = roi(), mc = map.getCanvas(), dpr = mc.width / g.W;
-  gctx.drawImage(mc, (g.W - g.S) / 2 * dpr, (g.H - g.S) / 2 * dpr, g.S * dpr, g.S * dpr, 0, 0, N, N);
-  const px = gctx.getImageData(0, 0, N, N).data, data = new Float32Array(N * N * 3);
-  for (let i = 0; i < N * N; i++) for (let c = 0; c < 3; c++) data[i * 3 + c] = px[i * 4 + c];
-  return { N, C: 3, data, valid: null, scale: 1 / 255, mpp: g.widthM / N, corners: g.corners, overlay: null };
-}
-
-// ---------------------------------------------------------------- field: land cover (Esri / Impact Observatory, 10 m)
-const LC_URL = 'https://ic.imagery1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer/exportImage';
-const LC = [[1, 'Water', '#419bdf'], [2, 'Trees', '#397d49'], [4, 'Flooded veg.', '#7a87c6'], [5, 'Crops', '#e49635'],
-            [7, 'Built area', '#c4281b'], [8, 'Bare ground', '#a59b8f'], [9, 'Snow/ice', '#a8ebff'], [11, 'Rangeland', '#e3e2c3']];
-async function fieldLC(g) {
-  const N = 256;
-  const url = `${LC_URL}?bbox=${g.x0},${g.y0},${g.x1},${g.y1}&bboxSR=3857&imageSR=3857&size=${N},${N}` +
-    `&format=png&pixelType=U8&interpolation=RSP_NearestNeighbor&time=1704067200000,1735689599000` +
-    `&renderingRule=${encodeURIComponent('{"rasterFunction":"None"}')}&f=image`;
-  const px = imgPixels(await loadImg(url), N);
-  const C = LC.length, data = new Float32Array(N * N * C), valid = new Uint8Array(N * N);
-  const cv = newCanvas(N), cx = cv.getContext('2d'), img = cx.createImageData(N, N);
-  const idx = {}; LC.forEach(([v], k) => idx[v] = k);
-  const cols = LC.map(l => hex(l[2]));
-  for (let i = 0; i < N * N; i++) {
-    const k = idx[px[i * 4]];
-    if (k === undefined) continue;            // no data / clouds
-    valid[i] = 1; data[i * C + k] = 1;
-    img.data.set([...cols[k], 255], i * 4);
-  }
-  cx.putImageData(img, 0, 0);
-  return { N, C, data, valid, scale: 1, mpp: g.widthM / N, corners: g.corners, overlay: cv };
-}
-
-// ---------------------------------------------------------------- field: mean land surface temperature (NASA GIBS WMS)
-const GIBS_WMS = 'https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi';
-const LST_LAYER = 'MODIS_Terra_L3_Land_Surface_Temp_Monthly_Day';
-let lstLUT = null;   // { byRGB: Map(rgb → K), sorted: [[K, r, g, b]] }
-async function lstColormap() {
-  if (lstLUT) return lstLUT;
-  const xml = await (await fetch('https://gibs.earthdata.nasa.gov/colormaps/v1.3/MODIS_Land_Surface_Temp.xml')).text();
-  const doc = new DOMParser().parseFromString(xml, 'text/xml');
-  const byRGB = new Map(), sorted = [];
-  for (const e of doc.querySelectorAll('ColorMapEntry')) {
-    const v = e.getAttribute('value');
-    if (!v || e.getAttribute('nodata') === 'true') continue;
-    const [a, b] = v.replace(/[\[\]\(\)]/g, '').split(',').map(Number);
-    const K = Math.min((a + b) / 2, a + 5);          // open-ended first/last bins
-    const [r, gg, bb] = e.getAttribute('rgb').split(',').map(Number);
-    byRGB.set((r << 16) | (gg << 8) | bb, K); sorted.push([K, r, gg, bb]);
-  }
-  sorted.sort((p, q) => p[0] - q[0]);
-  return lstLUT = { byRGB, sorted };
-}
-async function fieldLST(g) {
-  const N = 256, lut = await lstColormap();
-  const months = Array.from({ length: 12 }, (_, m) => `2024-${String(m + 1).padStart(2, '0')}-01`);
-  const imgs = await Promise.allSettled(months.map(t => loadImg(
-    `${GIBS_WMS}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${LST_LAYER}&STYLES=&TIME=${t}` +
-    `&SRS=EPSG:3857&BBOX=${g.x0},${g.y0},${g.x1},${g.y1}&WIDTH=${N}&HEIGHT=${N}&FORMAT=image/png`)));
-  const sum = new Float64Array(N * N), cnt = new Uint8Array(N * N);
-  let ok = 0;
-  for (const r of imgs) {
-    if (r.status !== 'fulfilled') continue;
-    ok++;
-    const px = imgPixels(r.value, N);
-    for (let i = 0; i < N * N; i++) {
-      if (px[i * 4 + 3] < 255) continue;
-      const K = lut.byRGB.get((px[i * 4] << 16) | (px[i * 4 + 1] << 8) | px[i * 4 + 2]);
-      if (K !== undefined) { sum[i] += K; cnt[i]++; }
-    }
-  }
-  if (!ok) throw new Error('temperature service not reachable');
-  const data = new Float32Array(N * N), valid = new Uint8Array(N * N);
-  let lo = Infinity, hi = -Infinity;
-  for (let i = 0; i < N * N; i++) if (cnt[i]) {
-    valid[i] = 1; data[i] = sum[i] / cnt[i];
-    lo = Math.min(lo, data[i]); hi = Math.max(hi, data[i]);
-  }
-  // overlay: re-colour the annual mean with the same palette
-  const cv = newCanvas(N), cx = cv.getContext('2d'), img = cx.createImageData(N, N), S = lut.sorted;
-  // display only: stretch the palette to the temperature range in view
-  for (let i = 0; i < N * N; i++) if (valid[i]) {
-    const t = hi > lo ? (data[i] - lo) / (hi - lo) : 0.5;
-    const e = S[Math.round(20 + t * (S.length - 41))];
-    img.data.set([e[1], e[2], e[3], 255], i * 4);
-  }
-  cx.putImageData(img, 0, 0);
-  return { N, C: 1, data, valid, scale: 1 / 20, mpp: g.widthM / N, corners: g.corners, overlay: cv,
-           info: isFinite(lo) ? `${(lo - 273.15).toFixed(1)} … ${(hi - 273.15).toFixed(1)} °C in view (${ok}/12 months)` : 'no land in view' };
-}
-
-// ---------------------------------------------------------------- field: AlphaEarth embeddings (COGs on Source Cooperative)
-const AEF_BASE = 'https://data.source.coop/tge-labs/aef/v1/annual/2024/';
-const AEF_N = 128;
-let GeoTIFF = null, proj4 = null;
-const aefIndex = {}, aefTiffs = {};
-const deq = new Float32Array(256).map((_, i) => { const v = i - 128; return Math.sign(v) * (v / 127.5) ** 2; });
-async function aefZone(zone) {
-  if (!aefIndex[zone]) aefIndex[zone] = fetch(`data/aef_index/${zone}.csv`).then(r => r.ok ? r.text() : '').then(t =>
-    t.trim().split('\n').filter(Boolean).map(l => { const p = l.split(','); return { name: p[0], zone, u: p.slice(5, 9).map(Number) }; }));
-  return aefIndex[zone];
-}
-async function fieldAEF(g, progress) {
-  if (!GeoTIFF) {
-    progress('loading GeoTIFF reader…');
-    [GeoTIFF, proj4] = await Promise.all([
-      import('https://cdn.jsdelivr.net/npm/geotiff@3.0.5/+esm'),
-      import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm').then(m => m.default)]);
-  }
-  if (g.widthM > 250e3) throw new Error('zoom in further: AlphaEarth loads views up to ~250 km wide');
-  const N = AEF_N, K = +ui('aefbands').value, mpp = g.widthM / N;
-  const bands = Array.from({ length: K }, (_, k) => Math.floor(k * 64 / K)), C = K;
-  const { lon, lat } = gridLonLat(g, N);
-  // which UTM zone / COG holds each grid point?
-  const groups = new Map(), projs = {}, xs = new Float64Array(N * N), ys = new Float64Array(N * N);
-  for (let p = 0; p < N * N; p++) {
-    const zn = Math.min(60, Math.floor((lon[p] + 180) / 6) + 1), zone = zn + (lat[p] >= 0 ? 'N' : 'S');
-    if (!projs[zone]) projs[zone] = proj4('EPSG:4326', `+proj=utm +zone=${zn} ${lat[p] < 0 ? '+south ' : ''}+datum=WGS84 +units=m +no_defs`);
-    const [x, y] = projs[zone].forward([lon[p], lat[p]]);
-    xs[p] = x; ys[p] = y;
-    if (!groups.has(zone)) groups.set(zone, []);
-    groups.get(zone).push(p);
-  }
-  const byFile = new Map();
-  for (const [zone, pts] of groups) {
-    const idx = await aefZone(zone);
-    for (const p of pts) {
-      const t = idx.find(t => xs[p] >= t.u[0] && xs[p] < t.u[2] && ys[p] >= t.u[1] && ys[p] < t.u[3]);
-      if (!t) continue;
-      if (!byFile.has(t)) byFile.set(t, []);
-      byFile.get(t).push(p);
-    }
-  }
-  if (byFile.size === 0) throw new Error('no AlphaEarth coverage here (ocean?)');
-  if (byFile.size > 6) throw new Error(`view spans ${byFile.size} COG files — zoom in a bit`);
-  const level = Math.max(0, Math.min(7, Math.round(Math.log2(mpp / 10))));
-  const data = new Float32Array(N * N * C), valid = new Uint8Array(N * N);
-  let done = 0;
-  progress(`reading ${byFile.size} COG${byFile.size > 1 ? 's' : ''} at ${10 * 2 ** level} m…`);
-  await Promise.all([...byFile].map(async ([t, pts]) => {
-    const url = AEF_BASE + t.zone + '/' + t.name + '.tiff';
-    if (!aefTiffs[url]) aefTiffs[url] = GeoTIFF.fromUrl(url, { blockSize: 65536, cacheSize: 400 });
-    const tiff = await aefTiffs[url];
-    const full = await tiff.getImage(0), im = await tiff.getImage(Math.min(level, (await tiff.getImageCount()) - 1));
-    // geotiff.js parses the header (block-cached); the tiles themselves we fetch as separate parallel
-    // range requests, because its block cache merges distant tiles into one huge request
-    const fd = im.fileDirectory;
-    const tag = k => fd.loadValue(k).catch(() => undefined);
-    const [offs, cnts, comp, tw, th, pc, bps, pred] = await Promise.all(
-      ['TileOffsets', 'TileByteCounts', 'Compression', 'TileWidth', 'TileLength', 'PlanarConfiguration', 'BitsPerSample', 'Predictor'].map(tag));
-    const decoder = await GeoTIFF.getDecoder(comp, { tileWidth: tw, tileHeight: th, planarConfiguration: pc || 1, bitsPerSample: bps, predictor: pred || 1 });
-    const [uw, us, ue, un] = t.u, res = (ue - uw) / im.getWidth();
-    // these COGs are stored bottom-up (origin at the south edge); detect it rather than assume
-    const oy = full.getOrigin()[1], bottomUp = Math.abs(oy - us) < Math.abs(oy - un);
-    const col = p => Math.min(im.getWidth() - 1, Math.max(0, Math.floor((xs[p] - uw) / res)));
-    const row = p => Math.min(im.getHeight() - 1, Math.max(0, Math.floor(bottomUp ? (ys[p] - us) / res : (un - ys[p]) / res)));
-    // AEF COGs are band-separate (PlanarConfiguration 2): every band has its own tile grid
-    const across = Math.ceil(im.getWidth() / tw), perBand = across * Math.ceil(im.getHeight() / th);
-    if (pc !== 2) throw new Error('unexpected COG layout (expected band-separate tiles)');
-    const spatial = new Set();
-    for (const p of pts) spatial.add(Math.floor(row(p) / th) * across + Math.floor(col(p) / tw));
-    const need = [];
-    for (const sIdx of spatial) for (const b of bands) need.push(b * perBand + sIdx);
-    const tiles = {};
-    await Promise.all(need.map(async i => {
-      const o = Number(offs[i]), n = Number(cnts[i]);
-      if (!n) return;
-      const r = await fetch(url, { headers: { Range: `bytes=${o}-${o + n - 1}` } });
-      if (!r.ok) throw new Error(`COG tile request failed (${r.status})`);
-      tiles[i] = new Int8Array(await decoder.decode(await r.arrayBuffer()));
-    }));
-    for (const p of pts) {
-      const rr = row(p), cc = col(p), sIdx = Math.floor(rr / th) * across + Math.floor(cc / tw);
-      const o = (rr % th) * tw + (cc % tw);
-      const t0 = tiles[bands[0] * perBand + sIdx];
-      if (!t0 || t0[o] === -128) continue;        // nodata
-      valid[p] = 1;
-      bands.forEach((b, c) => { const tile = tiles[b * perBand + sIdx]; data[p * C + c] = tile ? deq[tile[o] + 128] : 0; });
-    }
-    progress(`read ${++done}/${byFile.size} COGs`);
-  }));
-  return { N, C, data, valid, scale: 1, mpp, corners: g.corners, overlay: pcaOverlay(data, valid, N, C),
-           info: `${K} of 64 bands, ${byFile.size} COG${byFile.size > 1 ? 's' : ''}, ${10 * 2 ** level} m overview` };
-}
-// ---------------------------------------------------------------- field: SatCLIP location encoder, run in the browser
-// SatCLIP (Klemmer et al. 2023, ResNet50-L40): spherical harmonics up to degree 40 (1600 features) → SIREN 512 → 512 → 256.
-// Weights converted from microsoft/SatCLIP-ResNet50-L40 to fp16. SatCLIP's "analytic" harmonics equal the standard
-// real harmonics without Condon–Shortley phase and with an extra factor π for m = 0; we reproduce that exactly.
-const SATCLIP_N = 64;
-const satclipWorkerSrc = `
-const L = 40, H = 512, D = 256, M = 2 * L - 1;
-let W0, b0, W1, b1, W2, b2, C;
-function f16(u) { const s = (u & 0x8000) ? -1 : 1, e = (u >> 10) & 31, f = u & 1023;
-  return e === 0 ? s * Math.pow(2, -14) * (f / 1024) : e === 31 ? (f ? NaN : s * Infinity) : s * Math.pow(2, e - 15) * (1 + f / 1024); }
-function logFact(n) { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; }
-onmessage = (e) => {
-  const d = e.data;
-  if (d.type === 'init') {
-    const u = new Uint16Array(d.buf); let o = 0; const out = [];
-    for (const n of d.sizes) { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = f16(u[o + i]); o += n; out.push(a); }
-    [W0, b0, W1, b1, W2, b2] = out;
-    C = new Float64Array(L * L);
-    for (let l = 0; l < L; l++) for (let m = -l; m <= l; m++) {
-      const am = Math.abs(m), K = Math.sqrt((2 * l + 1) / (4 * Math.PI) * Math.exp(logFact(l - am) - logFact(l + am)));
-      C[l * l + l + m] = m === 0 ? Math.PI * K : ((am % 2) ? -1 : 1) * Math.SQRT2 * K;
-    }
-    postMessage({ type: 'ready' }); return;
-  }
-  // d.lons: longitude per column, d.lats: latitude per row (the Mercator grid is separable)
-  const { N, lons, lats, id } = d, t0 = performance.now();
-  const T = new Float64Array(N * M);                       // longitude part per column
-  for (let j = 0; j < N; j++) {
-    const phi = (lons[j] + 180) * Math.PI / 180;
-    for (let m = -(L - 1); m < L; m++) T[j * M + m + L - 1] = m < 0 ? Math.sin(-m * phi) : m === 0 ? 1 : Math.cos(m * phi);
-  }
-  const A = new Float64Array(N * H * M), P = new Float64Array(L * L), G = new Float64Array(L * L);
-  for (let i = 0; i < N; i++) {                            // latitude part per row, folded into layer 1
-    const x = Math.cos((lats[i] + 90) * Math.PI / 180), somx2 = Math.sqrt(Math.max(0, (1 - x) * (1 + x)));
-    let pmm = 1;
-    for (let m = 0; m < L; m++) {
-      if (m > 0) pmm *= -(2 * m - 1) * somx2;
-      P[m * L + m] = pmm;
-      if (m + 1 < L) P[(m + 1) * L + m] = x * (2 * m + 1) * pmm;
-      for (let l = m + 2; l < L; l++) P[l * L + m] = ((2 * l - 1) * x * P[(l - 1) * L + m] - (l + m - 1) * P[(l - 2) * L + m]) / (l - m);
-    }
-    for (let l = 0; l < L; l++) for (let m = -l; m <= l; m++) G[l * l + l + m] = C[l * l + l + m] * P[l * L + Math.abs(m)];
-    const Ai = i * H * M;
-    for (let o = 0; o < H; o++) {
-      const w = o * L * L, a = Ai + o * M;
-      for (let l = 0; l < L; l++) for (let m = -l; m <= l; m++) A[a + m + L - 1] += W0[w + l * l + l + m] * G[l * l + l + m];
-    }
-  }
-  const out = new Float32Array(N * N * D), h1 = new Float64Array(H), h2 = new Float64Array(H);
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const Ai = i * H * M, Tj = j * M;
-    for (let o = 0; o < H; o++) {
-      let z = b0[o]; const a = Ai + o * M;
-      for (let k = 0; k < M; k++) z += T[Tj + k] * A[a + k];
-      h1[o] = Math.sin(30 * z);
-    }
-    for (let o = 0; o < H; o++) {
-      let z = b1[o]; const w = o * H;
-      for (let k = 0; k < H; k++) z += W1[w + k] * h1[k];
-      h2[o] = Math.sin(z);
-    }
-    const p = (i * N + j) * D;
-    for (let o = 0; o < D; o++) {
-      let z = b2[o]; const w = o * H;
-      for (let k = 0; k < H; k++) z += W2[w + k] * h2[k];
-      out[p + o] = z;
-    }
-  }
-  postMessage({ type: 'done', id, out, ms: performance.now() - t0 }, [out.buffer]);
-};`;
-let satclipWorker = null, satclipReady = null, satclipJobs = 0;
-const satclipPending = {};
-function satclipInit(progress) {
-  if (satclipReady) return satclipReady;
-  satclipReady = (async () => {
-    progress('loading SatCLIP weights (2.4 MB)…');
-    const [man, buf] = await Promise.all([
-      fetch('data/satclip/manifest.json').then(r => r.json()),
-      fetch('data/satclip/satclip_l40.f16.bin').then(r => { if (!r.ok) throw new Error('SatCLIP weights not found'); return r.arrayBuffer(); })]);
-    satclipWorker = new Worker(URL.createObjectURL(new Blob([satclipWorkerSrc], { type: 'text/javascript' })));
-    await new Promise((res, rej) => {
-      satclipWorker.onmessage = e => { if (e.data.type === 'ready') res(); };
-      satclipWorker.onerror = e => rej(new Error('SatCLIP worker failed: ' + e.message));
-      satclipWorker.postMessage({ type: 'init', buf, sizes: man.layers.map(l => l.shape.reduce((a, b) => a * b, 1)) }, [buf]);
-    });
-    satclipWorker.onmessage = e => { const cb = satclipPending[e.data.id]; delete satclipPending[e.data.id]; if (cb) cb(e.data); };
-  })();
-  satclipReady.catch(() => { satclipReady = null; });
-  return satclipReady;
-}
-async function fieldSatCLIP(g, progress = setStatus) {
-  await satclipInit(progress);
-  const N = SATCLIP_N, D = 256;
-  const lons = new Float64Array(N), lats = new Float64Array(N);
-  for (let k = 0; k < N; k++) {
-    lons[k] = fromMerc(g.x0 + (k + 0.5) / N * (g.x1 - g.x0), 0)[0];
-    lats[k] = fromMerc(0, g.y1 - (k + 0.5) / N * (g.y1 - g.y0))[1];
-  }
-  progress(`running SatCLIP on ${N}×${N} locations…`);
-  const id = ++satclipJobs;
-  const res = await new Promise(r => { satclipPending[id] = r; satclipWorker.postMessage({ type: 'run', N, lons, lats, id }); });
-  const valid = new Uint8Array(N * N).fill(1);
-  return { N, C: D, data: res.out, valid, scale: 1 / 8, mpp: g.widthM / N, corners: g.corners,
-           overlay: pcaOverlay(res.out, valid, N, D), info: `SatCLIP L=40, ${N}×${N} locations in ${(res.ms / 1000).toFixed(1)} s` };
-}
-
-// first three principal components → RGB, for display only
-function pcaOverlay(data, valid, N, C) {
-  const mean = new Float64Array(C); let n = 0;
-  for (let p = 0; p < N * N; p++) if (valid[p]) { n++; for (let c = 0; c < C; c++) mean[c] += data[p * C + c]; }
-  if (!n) return null;
-  mean.forEach((v, c) => mean[c] = v / n);
-  const cov = new Float64Array(C * C);
-  for (let p = 0; p < N * N; p += 2) if (valid[p]) {
-    for (let a = 0; a < C; a++) { const da = data[p * C + a] - mean[a]; for (let b = a; b < C; b++) cov[a * C + b] += da * (data[p * C + b] - mean[b]); }
-  }
-  for (let a = 0; a < C; a++) for (let b = 0; b < a; b++) cov[a * C + b] = cov[b * C + a];
-  const comps = [];
-  for (let k = 0; k < Math.min(3, C); k++) {
-    let v = new Float64Array(C).map(() => Math.random() - 0.5);
-    for (let it = 0; it < 40; it++) {
-      const w = new Float64Array(C);
-      for (let a = 0; a < C; a++) for (let b = 0; b < C; b++) w[a] += cov[a * C + b] * v[b];
-      for (const u of comps) { const d = w.reduce((s, x, i) => s + x * u[i], 0); for (let i = 0; i < C; i++) w[i] -= d * u[i]; }
-      const nrm = Math.hypot(...w) || 1; v = w.map(x => x / nrm);
-    }
-    comps.push(v);
-  }
-  const proj = comps.map(() => new Float32Array(N * N));
-  for (let p = 0; p < N * N; p++) if (valid[p]) comps.forEach((u, k) => {
-    let s = 0; for (let c = 0; c < C; c++) s += (data[p * C + c] - mean[c]) * u[c]; proj[k][p] = s; });
-  while (proj.length < 3) proj.push(proj[0]);
-  const cv = newCanvas(N), cx = cv.getContext('2d'), img = cx.createImageData(N, N);
-  const ranges = proj.map(a => { const v = [...a].filter((_, p) => valid[p]).sort((x, y) => x - y);
-    return [v[Math.floor(v.length * 0.02)], v[Math.floor(v.length * 0.98)]]; });
-  for (let p = 0; p < N * N; p++) if (valid[p]) {
-    for (let k = 0; k < 3; k++) { const [lo, hi] = ranges[k]; img.data[p * 4 + k] = 255 * Math.max(0, Math.min(1, (proj[k][p] - lo) / (hi - lo || 1))); }
-    img.data[p * 4 + 3] = 255;
-  }
-  cx.putImageData(img, 0, 0);
-  return cv;
-}
-
-// ---------------------------------------------------------------- frequency mapping
-const K0 = 5e-8;   // k = 5e-8 cycles/m (≈ 20,000 km wavelength) ↔ base pitch
-const ui = id => document.getElementById(id);
-// phone speakers can't reproduce much below ~200 Hz: start higher on touch devices
-if (matchMedia('(pointer: coarse)').matches) { ui('base').value = 100; ui('comp').value = 0.25; }
-const audioOfK = k => +ui('base').value * Math.pow(k / K0, +ui('comp').value);
-const kOfAudio = f => K0 * Math.pow(f / +ui('base').value, 1 / +ui('comp').value);
-
-// ---------------------------------------------------------------- audio
-let ctx = null, master = null, current = null, last = null;
-const L = 1 << 15;
-
-function synthBuffer(res) {
-  const sr = ctx.sampleRate, alpha = +ui('alpha').value;
-  const { P, mpp, N, R } = res;
-  const logP = new Float64Array(R + 1);
-  for (let r = 1; r <= R; r++) logP[r] = Math.log(P[r] * Math.pow(r, alpha) + 1e-30);
-  const re = new Float64Array(L), im = new Float64Array(L);
-  const lrMin = 0, lrMax = Math.log(R);
-  for (let b = 1; b < L / 2; b++) {
-    const f = b * sr / L;
-    if (f < 25 || f > 14000) continue;
-    const r = kOfAudio(f) * N * mpp;         // radial bin in the N-grid
-    if (r < 1 || r > R) continue;
-    const r0 = Math.floor(r), r1 = Math.min(R, r0 + 1), t = r - r0;
-    const lp = logP[r0] * (1 - t) + logP[r1] * t;
-    // soft taper at both ends of the visible band (in log r) to avoid hard edges
-    const u = (Math.log(r) - lrMin) / (lrMax - lrMin);
-    const taper = Math.min(1, u / 0.12, (1 - u) / 0.12);
-    const amp = Math.exp(lp / 2) * Math.max(0, taper) / Math.sqrt(f);  // 1/sqrt(f): flat → pink
-    const ph = Math.random() * 2 * Math.PI;
-    re[b] = amp * Math.cos(ph); im[b] = amp * Math.sin(ph);
-    re[L - b] = re[b]; im[L - b] = -im[b];
-  }
-  fft(re, im, true);
-  let rms = 0;
-  for (let i = 0; i < L; i++) rms += re[i] * re[i];
-  rms = Math.sqrt(rms / L) || 1;
-  const buf = ctx.createBuffer(1, L, sr);
-  const ch = buf.getChannelData(0);
-  for (let i = 0; i < L; i++) ch[i] = Math.max(-1, Math.min(1, re[i] / rms * 0.18));
-  return buf;
-}
-
-function loudnessOf(res) {
-  if (!ui('varloud').checked) return 1;
-  // std of a "busy" scene is ~0.15–0.25; flat ocean/desert much less
-  return Math.min(1.3, Math.sqrt(res.variance) / 0.15);
-}
-
-function updateSound(res) {
-  if (!ctx || !playing) return;
-  const now = ctx.currentTime, xf = 0.35;
-  const src = ctx.createBufferSource();
-  src.buffer = synthBuffer(res); src.loop = true;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0, now);
-  g.gain.linearRampToValueAtTime(loudnessOf(res), now + xf);
-  src.connect(g).connect(master);
-  src.start(now, Math.random() * L / ctx.sampleRate);
-  if (current) {
-    const old = current;
-    old.g.gain.cancelScheduledValues(now);
-    old.g.gain.setValueAtTime(old.g.gain.value, now);
-    old.g.gain.linearRampToValueAtTime(0, now + xf);
-    old.src.stop(now + xf + 0.05);
-  }
-  current = { src, g };
-}
-
-// iOS mutes Web Audio when the ringer switch is on silent. Two workarounds:
-// (1) Safari 17+: declare the page as media playback; (2) older iOS: playing an
-// <audio> element (even silent) switches the session to the playback category.
-const silentLoop = new Audio(URL.createObjectURL(new Blob([(() => {
-  const n = 4000, dv = new DataView(new ArrayBuffer(44 + n * 2));   // 0.5 s of silence @ 8 kHz
-  const ws = (o, t) => [...t].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
-  ws(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); ws(8, 'WAVEfmt '); dv.setUint32(16, 16, true);
-  dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true);
-  dv.setUint32(28, 16000, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
-  ws(36, 'data'); dv.setUint32(40, n * 2, true);
-  return dv;
-})()], { type: 'audio/wav' })));
-silentLoop.loop = true;
-silentLoop.setAttribute('playsinline', '');
-
-function showAudioStatus(extra = '') {
-  ui('astatus').textContent = ctx
-    ? `audio: ${ctx.state}, ${(ctx.sampleRate / 1000).toFixed(1)} kHz${extra}`
-    : 'audio: off';
-}
-
-let playing = false;
-ui('play').onclick = () => {
-  // everything up to ctx.resume() must happen synchronously inside the tap
-  if (!ctx) {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    const AC = window.AudioContext || window.webkitAudioContext;
-    ctx = new AC();
-    master = ctx.createGain(); master.gain.value = +ui('vol').value;
-    master.connect(ctx.destination);
-    ctx.onstatechange = () => showAudioStatus();
-  }
-  playing = !playing;
-  if (playing) {
-    silentLoop.play().catch(() => {});
-    // short blip so the user hears that audio works at all
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.frequency.value = 660; g.gain.setValueAtTime(0.0001, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15);
-    o.connect(g).connect(master); o.start(); o.stop(ctx.currentTime + 0.2);
-    ctx.resume().then(() => { showAudioStatus(); if (last) updateSound(last); })
-       .catch(e => showAudioStatus(' – ' + e.message));
-    ui('play').textContent = '■ Stop'; ui('play').classList.add('on');
-  } else {
-    silentLoop.pause();
-    ctx.suspend().then(() => showAudioStatus());
-    ui('play').textContent = '▶ Listen'; ui('play').classList.remove('on');
-  }
-  showAudioStatus();
-};
-// iOS can 'interrupt' the context (calls, app switch); try to come back
-document.addEventListener('visibilitychange', () => {
-  if (playing && ctx && document.visibilityState === 'visible' && ctx.state !== 'running') ctx.resume();
-});
-
-// WAV export of 5 s of the current loop
-ui('wav').onclick = () => {
-  if (!last) return;
-  if (!ctx) ctx = new AudioContext();
-  const buf = synthBuffer(last), sr = buf.sampleRate, n = sr * 5;
-  const src = buf.getChannelData(0), g = loudnessOf(last) * +ui('vol').value;
-  const dv = new DataView(new ArrayBuffer(44 + n * 2));
-  const ws = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
-  ws(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); ws(8, 'WAVEfmt ');
-  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true);
-  dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) {
-    const fade = Math.min(1, i / 2000, (n - i) / 2000);
-    dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, src[i % L] * g * fade)) * 32767, true);
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([dv], { type: 'audio/wav' }));
-  const c = map.getCenter();
-  a.download = `rumble_${c.lat.toFixed(3)}_${c.lng.toFixed(3)}_z${map.getZoom().toFixed(1)}.wav`;
-  a.click();
-};
-
-// ---------------------------------------------------------------- plots
-function fmtLen(m) {
-  if (m >= 1000) return (m / 1000 >= 100 ? (m / 1000).toFixed(0) : (m / 1000).toPrecision(2)) + ' km';
-  return (m >= 10 ? m.toFixed(0) : m.toPrecision(2)) + ' m';
-}
-function fmtHz(f) { return f >= 1000 ? (f / 1000).toPrecision(2) + 'k' : f.toFixed(0); }
-
-// fixed global axes so you can see the spectrum move with zoom
-const KMIN = 3e-8, KMAX = 3;
-function drawPSD(res) {
-  const cv = ui('psd'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
-  const ml = 46, mr = 10, mt = 30, mb = 34;
-  g.clearRect(0, 0, W, H);
-  g.font = '18px system-ui'; g.fillStyle = '#8a929c'; g.strokeStyle = '#2a313a'; g.lineWidth = 1;
-  const lx = k => ml + (Math.log10(k) - Math.log10(KMIN)) / (Math.log10(KMAX) - Math.log10(KMIN)) * (W - ml - mr);
-  const { P, mpp, N, R } = res;
-  const pts = [];
-  for (let r = 1; r <= R; r++) pts.push([r / (N * mpp), P[r]]);
-  // y range: fixed decades below a normalized max
-  const lp = pts.map(p => Math.log10(p[1] + 1e-30));
-  const ymax = Math.max(...lp), ymin = ymax - 7;
-  const ly = v => mt + (ymax - v) / (ymax - ymin) * (H - mt - mb);
-  // grid + bottom axis (wavelength), top axis (audio Hz)
-  g.textAlign = 'center';
-  for (let e = -7; e <= 0; e++) {
-    const k = Math.pow(10, e), x = lx(k);
-    g.beginPath(); g.moveTo(x, mt); g.lineTo(x, H - mb); g.stroke();
-    g.fillText(fmtLen(1 / k), x, H - 10);
-    g.fillText(fmtHz(audioOfK(k)), x, 20);
-  }
-  g.textAlign = 'left';
-  g.fillText('Hz', 4, 20); g.fillText('λ', 4, H - 10);
-  // visible band
-  g.fillStyle = 'rgba(240,167,66,0.07)';
-  g.fillRect(lx(pts[0][0]), mt, lx(pts[pts.length - 1][0]) - lx(pts[0][0]), H - mt - mb);
-  // white-noise / k^-2 reference
-  g.strokeStyle = '#3d4652'; g.setLineDash([6, 6]);
-  g.beginPath();
-  const kr = pts[0][0];
-  for (const [k] of [pts[0], pts[pts.length - 1]]) {
-    const v = lp[0] - 2 * Math.log10(k / kr);
-    k === kr ? g.moveTo(lx(k), ly(v)) : g.lineTo(lx(k), ly(v));
-  }
-  g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#5a6470'; g.fillText('k⁻²', lx(pts[pts.length - 1][0]) + 4, ly(lp[0] - 2 * Math.log10(pts[pts.length - 1][0] / kr)));
-  // curve
-  g.strokeStyle = '#f0a742'; g.lineWidth = 2.5; g.beginPath();
-  pts.forEach(([k], i) => { const x = lx(k), y = ly(lp[i]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  g.stroke();
-}
-
-function drawPSD2D(res) {
-  const cv = ui('psd2d'), g = cv.getContext('2d'), { N, R, P2 } = res;
-  const tmp = newCanvas(N), tg = tmp.getContext('2d'), img = tg.createImageData(N, N);
-  let mx = -Infinity, mn = Infinity;
-  const L2 = new Float64Array(N * N);
-  for (let i = 0; i < N * N; i++) { L2[i] = Math.log10(P2[i] + 1e-12); if (i) { mx = Math.max(mx, L2[i]); } }
-  mn = mx - 6;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const sx = (x + R) % N, sy = (y + R) % N;     // fftshift
-    const t = Math.max(0, Math.min(1, (L2[sy * N + sx] - mn) / (mx - mn)));
-    const o = (y * N + x) * 4;
-    img.data[o] = 255 * Math.pow(t, 0.8); img.data[o + 1] = 167 * Math.pow(t, 1.6); img.data[o + 2] = 66 * Math.pow(t, 3);
-    img.data[o + 3] = 255;
-  }
-  tg.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = false;
-  g.drawImage(tmp, 0, 0, cv.width, cv.height);
-}
-
-function drawStats(res) {
-  const { P, mpp, variance, N, R } = res;
-  // spectral slope β: least squares of log P vs log r over r = 2..R
-  let sx = 0, sy = 0, sxx = 0, sxy = 0, n = 0, num = 0, den = 0;
-  for (let r = 2; r <= R; r++) {
-    const x = Math.log(r), y = Math.log(P[r] + 1e-30);
-    sx += x; sy += y; sxx += x * x; sxy += x * y; n++;
-  }
-  const beta = -(n * sxy - sx * sy) / (n * sxx - sx * sx);
-  // spectral centroid (power-weighted in log k), mapped to audio
-  for (let r = 1; r <= R; r++) { const w = P[r] * r * r; num += w * Math.log(r); den += w; }
-  const rc = Math.exp(num / den), kc = rc / (N * mpp);
-  const z = map.getZoom();
-  ui('stats').innerHTML = `
-    <span>zoom</span><b>${z.toFixed(2)}</b>
-    <span>view width</span><b>${fmtLen(N * mpp)}</b>
-    <span>pixel</span><b>${fmtLen(mpp)}</b>
-    <span>slope β</span><b>${beta.toFixed(2)}</b>
-    <span>std</span><b>${Math.sqrt(variance).toFixed(3)}</b>
-    <span>band</span><b>${fmtHz(audioOfK(1 / (N * mpp)))}–${fmtHz(audioOfK(R / (N * mpp)))} Hz</b>
-    <span>centroid</span><b>${fmtLen(1 / kc)}</b>
-    <span>≙</span><b>${fmtHz(audioOfK(kc))} Hz</b>`;
-}
-
-// ---------------------------------------------------------------- loop
-function positionROI() {
-  const el = map.getContainer(), W = el.clientWidth, H = el.clientHeight, S = Math.min(W, H) * 0.9;
-  Object.assign(ui('roi').style, { left: (W - S) / 2 + 'px', top: (H - S) / 2 + 'px', width: S + 'px', height: S + 'px' });
-}
-window.addEventListener('resize', positionROI); positionROI();
-
-// ---------------------------------------------------------------- field selection + overlay
-let mode = 'rgb', field = null, fieldSeq = 0, aefStale = false;
-const LIVE = { lc: fieldLC, lst: fieldLST, satclip: fieldSatCLIP };
-const ATTR = {
-  lc: 'Land cover: Esri | Impact Observatory | Microsoft, Sentinel-2 10 m Land Use/Land Cover 2024.',
-  lst: 'Temperature: NASA GIBS, MODIS Terra monthly daytime land surface temperature, averaged over 2024 (≈5.6 km).',
-  satclip: 'SatCLIP location encoder (Klemmer et al. 2023, Microsoft, MIT licence), ResNet50-L40 weights, evaluated in your browser.',
-  aef: 'The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind (CC-BY 4.0), via Source Cooperative.',
-};
-function setStatus(msg, err = false) { ui('fstatus').textContent = msg; ui('fstatus').classList.toggle('err', err); }
-
-function showOverlay(f) {
-  const vis = f && f.overlay ? 'visible' : 'none';
-  if (vis === 'visible') {
-    // upscale without smoothing so classes stay crisp ('raster-resampling: nearest' renders black on some GPUs)
-    const big = newCanvas(Math.min(1024, f.overlay.width * 4)), bx = big.getContext('2d');
-    bx.imageSmoothingEnabled = false; bx.drawImage(f.overlay, 0, 0, big.width, big.height);
-    const url = big.toDataURL();
-    if (!map.getSource('field')) {
-      map.addSource('field', { type: 'image', url, coordinates: f.corners });
-      map.addLayer({ id: 'field', type: 'raster', source: 'field',
-                     paint: { 'raster-opacity': +ui('opacity').value, 'raster-fade-duration': 0 } });
-    } else map.getSource('field').updateImage({ url, coordinates: f.corners });
-  }
-  if (map.getLayer('field')) map.setLayoutProperty('field', 'visibility', vis);
-}
-
-function legendFor(m) {
-  if (m === 'lc') return LC.map(([, n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
-  if (m === 'lst') return `<div class="bar" style="background:linear-gradient(90deg,#c900ff,#0028ff,#00d0ff,#00ff40,#ffff00,#ff8000,#ff0100)"></div>
-    <div class="ends"><span>colder</span><span>colours stretched to the range in view</span><span>warmer</span></div>`;
-  if (m === 'satclip') return '<span>An implicit neural representation: lat/lon → spherical harmonics (L=40) → SIREN → 256-d. Band-limited by design, so zoomed in it goes quiet. Overlay: first 3 principal components → RGB.</span>';
-  if (m === 'aef') return '<span>Overlay: first 3 principal components of the loaded bands → RGB. The COGs store each band as separate tiles, so fewer bands = faster.</span>';
-  return '';
-}
-
-function setMode(m) {
-  mode = m; field = null; fieldSeq++; aefStale = false;
-  ui('aefrow').hidden = m !== 'aef';
-  ui('opacityrow').hidden = m === 'rgb';
-  ui('legend').innerHTML = legendFor(m) + (ATTR[m] ? `<span style="width:100%;opacity:.75">${ATTR[m]}</span>` : '');
-  showOverlay(null);
-  setStatus(m === 'aef' ? 'Pan/zoom to a place (≤ ~250 km wide), then press Load. Reads ~1–10 MB of COG tiles directly in the browser.' : '');
-  refresh('mode');
-}
-ui('field').onchange = e => setMode(e.target.value);
-ui('opacity_v').textContent = ui('opacity').value;
-ui('opacity').addEventListener('input', () => { ui('opacity_v').textContent = ui('opacity').value; if (map.getLayer('field')) map.setPaintProperty('field', 'raster-opacity', +ui('opacity').value); });
-
-async function refresh(trigger) {
-  if (!map.getLayer('base')) return;
-  if (mode === 'rgb') { if (trigger !== 'moveend') { field = fieldRGB(); compute(); } return; }
-  if (LIVE[mode]) {
-    if (trigger === 'move' || trigger === 'idle') return;
-    const seq = ++fieldSeq;
-    setStatus('loading…');
-    try {
-      const f = await LIVE[mode](roi());
-      if (seq !== fieldSeq) return;              // a newer request superseded this one
-      field = f; showOverlay(f); compute();
-      setStatus(f.info || '');
-    } catch (e) { if (seq === fieldSeq) setStatus(e.message, true); }
-    return;
-  }
-  if (mode === 'aef' && field && (trigger === 'moveend') && !aefStale) {
-    aefStale = true;
-    setStatus('View changed. The sound still comes from the loaded area (overlay); press Load to fetch this view.');
-  }
-}
-ui('loadaef').onclick = async () => {
-  const seq = ++fieldSeq, btn = ui('loadaef');
-  btn.disabled = true;
-  try {
-    const t0 = performance.now();
-    const f = await fieldAEF(roi(), msg => { if (seq === fieldSeq) setStatus(msg); });
-    if (seq !== fieldSeq) return;
-    field = f; aefStale = false; showOverlay(f); compute();
-    setStatus(`AlphaEarth loaded: ${f.info}, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-  } catch (e) { if (seq === fieldSeq) setStatus(e.message, true); console.error(e); }
-  btn.disabled = false;
-};
-
-function compute() {
-  if (!field) return;
-  const res = analyze(field);
-  last = res;
-  drawPSD(res); drawPSD2D(res); drawStats(res);
-  updateSound(res);
-}
-
-let pending = false, lastRun = 0;
-function run() { pending = false; if (window.RUMBLE_TAB === 'line') return; lastRun = performance.now(); refresh('move'); }
-function schedule(delay = 0) {
-  if (pending) return;
-  pending = true;
-  setTimeout(() => requestAnimationFrame(run), Math.max(delay, 250 - (performance.now() - lastRun)));
-}
-let moveEndTimer = null;
-map.on('move', () => { if (mode === 'rgb') schedule(0); });
-map.on('idle', () => { if (mode === 'rgb') schedule(0); });
-map.on('moveend', () => { clearTimeout(moveEndTimer); moveEndTimer = setTimeout(() => window.RUMBLE_TAB !== 'line' && refresh('moveend'), 400); });
-for (const id of ['base', 'comp', 'alpha', 'vol', 'varloud']) {
-  const el = ui(id), v = ui(id + '_v');
-  const show = () => { if (v) v.textContent = el.value; };
-  show();
-  el.addEventListener('input', () => {
-    show();
-    if (id === 'vol') { if (master) master.gain.setTargetAtTime(+el.value, ctx.currentTime, 0.05); }
-    else if (field) compute();
-  });
-}
-</script>
-<script>
-// ================================================================ Line tab (rumbles along a line)
-(() => {
-const $ = id => document.getElementById(id);
-const N = 2048, SR = 44100;
-const PRESETS = [
-  { zone: 'Deserts', name: 'Badain Jaran megadunes, China', a: [102.2, 39.8], b: [102.6, 39.8], sig: 'elev' },
-  { zone: 'Deserts', name: 'Namib Sand Sea, Namibia', a: [15.2, -25.3], b: [15.6, -25.3], sig: 'elev' },
-  { zone: 'Mountains & ice', name: 'Himalaya through Everest', a: [86.9, 27.0], b: [86.9, 28.8], sig: 'elev' },
-  { zone: 'Mountains & ice', name: 'Zagros fold belt, Iran', a: [49.6, 32.4], b: [51.0, 31.2], sig: 'elev' },
-  { zone: 'Mountains & ice', name: 'Across the Alps', a: [7.0, 46.0], b: [8.4, 46.6], sig: 'elev' },
-  { zone: 'Mountains & ice', name: 'Valley and Ridge, Pennsylvania', a: [-77.75, 40.95], b: [-76.95, 40.45], sig: 'elev' },
-  { zone: 'Mountains & ice', name: 'Greenland ice-sheet margin', a: [-50.5, 67.0], b: [-48.0, 67.0], sig: 'elev' },
-  { zone: 'Fjords', name: 'Fjords of western Norway', a: [6.0, 60.4], b: [6.0, 62.2], sig: 'elev' },
-  { zone: 'Fjords', name: 'Fiordland, New Zealand', a: [166.8, -45.9], b: [167.6, -44.9], sig: 'elev' },
-  { zone: 'Rainforest', name: 'Amazon plateaus near Manaus', a: [-60.2, -2.6], b: [-59.7, -2.6], sig: 'elev' },
-  { zone: 'Rainforest', name: 'Gunung Mulu karst, Borneo', a: [114.7, 4.0], b: [115.1, 4.2], sig: 'elev' },
-  { zone: 'Rainforest', name: 'Amazon river meanders (imagery)', a: [-65.0, -3.5], b: [-64.6, -3.5], sig: 'img' },
-  { zone: 'Farmland', name: 'Hani rice terraces, Yunnan', a: [102.70, 23.10], b: [102.82, 23.10], sig: 'elev' },
-  { zone: 'Farmland', name: 'Dutch polders (imagery)', a: [5.0, 52.45], b: [5.25, 52.45], sig: 'img' },
-  { zone: 'Farmland', name: 'Iowa mile grid (imagery)', a: [-93.9, 42.05], b: [-93.4, 42.05], sig: 'img' },
-  { zone: 'Cities', name: 'Manhattan along 2nd Avenue (imagery)', a: [-73.9876, 40.7258], b: [-73.9617, 40.7615], sig: 'img' },
-  { zone: 'Cities', name: 'Barcelona Eixample grid (imagery)', a: [2.1420, 41.3797], b: [2.1880, 41.4110], sig: 'img' },
-  { zone: 'Cities', name: 'Phoenix suburbs (imagery)', a: [-112.30, 33.45], b: [-112.00, 33.45], sig: 'img' },
-];
-const NOTES = []; const NN = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-for (let m = 24; m <= 84; m++) NOTES.push({ name: NN[m % 12] + (Math.floor(m / 12) - 1), f: 440 * 2 ** ((m - 69) / 12) });
-[...new Set(PRESETS.map(p => p.zone))].forEach(z => $('ln-preset').insertAdjacentHTML('beforeend',
-  `<optgroup label="${z}">${PRESETS.map((p, i) => p.zone === z ? `<option value="${i}">${p.name}</option>` : '').join('')}</optgroup>`));
-$('ln-preset').insertAdjacentHTML('beforeend', '<option value="custom" hidden>Your line</option>');
-NOTES.forEach((n, i) => $('ln-note').insertAdjacentHTML('beforeend', `<option value="${i}" ${n.name === 'A2' ? 'selected' : ''}>${n.name}</option>`));
-
-// ---------- map (shared with the Area tab) ----------
-let A = null, B = null, drawing = 0;
-const mk = c => { const e = document.createElement('div'); e.style.cssText = `width:14px;height:14px;border-radius:50%;background:${c};border:2px solid #fff;box-shadow:0 0 4px #000`; return e; };
-const mA = new maplibregl.Marker({ element: mk('#4cc3a4'), draggable: true }), mB = new maplibregl.Marker({ element: mk('#f0a742'), draggable: true });
-const cursor = new maplibregl.Marker({ element: (() => { const e = mk('#ffffff'); e.style.width = e.style.height = '10px'; return e; })() });
-[mA, mB].forEach(m => m.on('dragend', () => { A = mA.getLngLat().toArray(); B = mB.getLngLat().toArray(); $('ln-preset').value = 'custom'; update(); }));
-const lineGeo = () => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: A && B ? gcPoints(A, B, 64) : [] } });
-function addLineLayer() {
-  if (map.getSource('ln-line')) return;
-  map.addSource('ln-line', { type: 'geojson', data: lineGeo() });
-  map.addLayer({ id: 'ln-casing', type: 'line', source: 'ln-line', paint: { 'line-color': '#000', 'line-width': 5, 'line-opacity': .5 } });
-  map.addLayer({ id: 'ln-line', type: 'line', source: 'ln-line', paint: { 'line-color': '#f0a742', 'line-width': 2.5 } });
-}
-function showLine(on) {
-  if (!map.getSource('ln-line')) addLineLayer();
-  for (const id of ['ln-casing', 'ln-line']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-  if (on && A && B) { mA.setLngLat(A).addTo(map); mB.setLngLat(B).addTo(map); } else { mA.remove(); mB.remove(); cursor.remove(); }
-}
-$('ln-draw').onclick = () => { drawing = 1; $('ln-draw').classList.add('on'); hint('Click the start point'); map.getCanvas().style.cursor = 'crosshair'; };
-map.on('click', e => {
-  if (!drawing || window.RUMBLE_TAB !== 'line') return; const p = e.lngLat.toArray();
-  if (drawing === 1) { A = p; mA.setLngLat(A).addTo(map); mB.remove(); drawing = 2; hint('Click the end point'); }
-  else { B = p; mB.setLngLat(B).addTo(map); drawing = 0; $('ln-draw').classList.remove('on'); hint(''); map.getCanvas().style.cursor = ''; $('ln-preset').value = 'custom'; update(); }
-});
-function hint(t) { $('ln-hint').textContent = t; $('ln-hint').style.display = t ? 'block' : 'none'; }
-$('ln-preset').onchange = () => $('ln-preset').value !== 'custom' && loadPreset(+$('ln-preset').value);
-function setSig(sg) { SIG = sg; for (const b of $('ln-sig').children) b.classList.toggle('on', b.dataset.s === sg); }
-$('ln-sig').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.s !== SIG) { setSig(b.dataset.s); update(); } };
-ui('source').addEventListener('change', () => { if (SIG === 'img' && window.RUMBLE_TAB === 'line') update(); });
-function loadPreset(i, fly = true) {
-  const p = PRESETS[i]; A = p.a; B = p.b; setSig(p.sig); showLine(true);
-  if (fly) map.fitBounds([[Math.min(A[0], B[0]), Math.min(A[1], B[1])], [Math.max(A[0], B[0]), Math.max(A[1], B[1])]], { padding: 80, duration: 1500 }); update();
-}
-let started = false;
-window.lineTab = on => {           // called by the tab switcher
-  if (!on) { stop(); drawing = 0; $('ln-draw').classList.remove('on'); hint(''); map.getCanvas().style.cursor = ''; if (map.getSource('ln-line')) showLine(false); return; }
-  const go = () => { addLineLayer(); if (!started) { started = true; loadPreset(0); } else { showLine(true); draw(); } };
-  map.loaded() ? go() : map.once('load', go);
-};
-
-// ---------- geometry ----------
-const R = 6371008.8, rad = Math.PI / 180;
-const toV = ([lo, la]) => [Math.cos(la * rad) * Math.cos(lo * rad), Math.cos(la * rad) * Math.sin(lo * rad), Math.sin(la * rad)];
-const toLL = v => [Math.atan2(v[1], v[0]) / rad, Math.asin(Math.max(-1, Math.min(1, v[2]))) / rad];
-function gcPoints(a, b, n) {
-  const p = toV(a), q = toV(b), w = Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))), s = Math.sin(w) || 1, out = [];
-  for (let i = 0; i < n; i++) { const t = i / (n - 1), u = w ? Math.sin((1 - t) * w) / s : 1 - t, v = w ? Math.sin(t * w) / s : t; out.push(toLL([0, 1, 2].map(k => u * p[k] + v * q[k]))); }
-  return out;
-}
-const gcDist = (a, b) => { const p = toV(a), q = toV(b); return R * Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))); };
-
-// ---------- signals: elevation (Terrarium tiles) or basemap brightness ----------
-let SIG = 'elev';
-const ELEV_SRC = 'AWS Terrain Tiles (Mapzen terrarium; SRTM, GMTED2010, ETOPO1, USGS 3DEP and others)';
-function sigSpec() {
-  if (SIG === 'elev') return { key: 'elev', url: 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', zmax: 14, unit: 'm', label: 'Elevation profile', source: ELEV_SRC,
-    dec: (d, j) => d[j] * 256 + d[j + 1] + d[j + 2] / 256 - 32768 };
-  const k = SOURCES[ui('source').value]?.tiles ? ui('source').value : 'esri', src = SOURCES[k];   // WMS basemaps fall back to Esri imagery
-  return { key: k, url: src.tiles[0], zmax: Math.min(18, src.maxzoom ?? 18), unit: '', label: 'Brightness profile', source: 'basemap brightness: ' + src.attribution,
-    dec: (d, j) => 0.2126 * d[j] + 0.7152 * d[j + 1] + 0.0722 * d[j + 2] };
-}
-const tileCache = new Map();
-function tile(z, x, y, sp = sigSpec()) {
-  const k = `${sp.key}/${z}/${x}/${y}`; if (tileCache.has(k)) return tileCache.get(k);
-  const pr = fetch(sp.url.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then(r => { if (!r.ok) throw new Error('tile ' + k); return r.blob(); })
-    .then(createImageBitmap).then(bm => { const c = new OffscreenCanvas(256, 256), g = c.getContext('2d'); g.drawImage(bm, 0, 0, 256, 256);
-      const d = g.getImageData(0, 0, 256, 256).data, e = new Float32Array(65536);
-      for (let i = 0; i < 65536; i++) e[i] = sp.dec(d, 4 * i); return e; });
-  tileCache.set(k, pr); pr.catch(() => tileCache.delete(k)); return pr;
-}
-const merc = ([lo, la], z) => { const n = 256 * 2 ** z, s = Math.sin(Math.max(-85, Math.min(85, la)) * rad); return [(lo + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; };
-async function sampleLine(a, b) {
-  const L = gcDist(a, b), step = L / (N - 1), lat = (a[1] + b[1]) / 2;
-  const sp = sigSpec();
-  let z = Math.max(2, Math.min(sp.zmax, Math.floor(Math.log2(156543 * Math.cos(lat * rad) / Math.max(step, 1)))));
-  const pts = gcPoints(a, b, N);
-  let px, keys;
-  for (;; z--) { px = pts.map(p => merc(p, z)); keys = new Set(); px.forEach(([x, y]) => { for (const dx of [0, 1]) for (const dy of [0, 1]) keys.add(`${Math.floor((x - .5 + dx) / 256)},${Math.floor((y - .5 + dy) / 256)}`); }); if (keys.size <= 80 || z <= 2) break; }
-  const n = 2 ** z, tiles = {};
-  await Promise.all([...keys].map(async k => { const [x, y] = k.split(',').map(Number); tiles[k] = await tile(z, ((x % n) + n) % n, Math.max(0, Math.min(n - 1, y)), sp); }));
-  const get = (X, Y) => { const tx = Math.floor(X / 256), ty = Math.floor(Y / 256), t = tiles[`${tx},${ty}`]; return t ? t[(Y - ty * 256) * 256 + (X - tx * 256)] : 0; };
-  const e = new Float32Array(N);
-  px.forEach(([x, y], i) => { x -= .5; y -= .5; const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
-    e[i] = (get(x0, y0) * (1 - fx) + get(x0 + 1, y0) * fx) * (1 - fy) + (get(x0, y0 + 1) * (1 - fx) + get(x0 + 1, y0 + 1) * fx) * fy; });
-  return { e, L, step, z, pts, sp, pixel_m: 156543 * Math.cos(lat * rad) / 2 ** z };
-}
-
-// ---------- signal ----------
-function fft(re, im, inv) {           // in-place radix-2
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-  for (let len = 2; len <= n; len <<= 1) { const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
-    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const ur = re[i + k], ui = im[i + k], vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci, vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
-      re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
-  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
-}
-let S = null, sel = null;   // current analysis, selected peak bin
-function analyse(prof) {
-  const e = prof.e, d = new Float64Array(N);
-  for (let i = 0; i < N; i++) d[i] = e[i] - (e[0] + (e[N - 1] - e[0]) * i / (N - 1));          // endpoint detrend: the line loops seamlessly
-  let m = 0; for (const v of d) m += v / N; for (let i = 0; i < N; i++) d[i] -= m;
-  const re = Float64Array.from(d, (v, i) => v * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)))), im = new Float64Array(N); fft(re, im);
-  const P = new Float64Array(N / 2); for (let k = 0; k < N / 2; k++) P[k] = re[k] ** 2 + im[k] ** 2;
-  const kmax = Math.floor(N / 2 * Math.min(1, prof.step / prof.pixel_m));     // above this, tiles are coarser than the samples
-  let tot = 0; for (let k = 2; k < kmax; k++) tot += P[k];
-  const peaks = [];
-  for (let k = 2; k < kmax - 1; k++) if (P[k] >= P[k - 1] && P[k] >= P[k + 1] && P[k] >= (P[k - 2] ?? 0) && P[k] >= (P[k + 2] ?? 0)) peaks.push(k);
-  peaks.sort((a, b) => P[b] - P[a]);
-  return { ...prof, d, P, kmax, peaks: peaks.slice(0, 6), share: k => P[k] / tot, relief: Math.max(...e) - Math.min(...e) };
-}
-const lam = k => S.L / k;       // wavelength (m) of bin k (k cycles along the line)
-const fmtLen = m => m >= 1000 ? (m / 1000).toPrecision(m >= 10000 ? 3 : 2) + ' km' : Math.round(m) + ' m';
-
-async function update() {
-  stop(); map.getSource('ln-line')?.setData(lineGeo());
-  $('ln-pinfo').textContent = 'loading…';
-  try { S = analyse(await sampleLine(A, B)); } catch (err) { $('ln-pinfo').textContent = 'tiles failed to load'; console.error(err); return; }
-  sel = S.peaks.find(k => k >= 4) ?? S.peaks[0] ?? 4; draw();
-}
-
-// ---------- drawing ----------
-function prep(c) { const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1; c.width = r.width * dpr; c.height = c.clientHeight * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); return [g, r.width, c.clientHeight]; }
-let hoverI = null;
-function draw() {
-  if (!S) return;
-  { const [g, W, H] = prep($('ln-prof')); const e = S.e, lo = Math.min(...e), hi = Math.max(...e), pad = 8, X = i => pad + i / (N - 1) * (W - 2 * pad), Y = v => H - 18 - (v - lo) / (hi - lo || 1) * (H - 30);
-    g.fillStyle = '#4cc3a422'; g.beginPath(); g.moveTo(X(0), H - 18); for (let i = 0; i < N; i++) g.lineTo(X(i), Y(e[i])); g.lineTo(X(N - 1), H - 18); g.fill();
-    g.strokeStyle = '#4cc3a4'; g.lineWidth = 1.5; g.beginPath(); for (let i = 0; i < N; i++) g[i ? 'lineTo' : 'moveTo'](X(i), Y(e[i])); g.stroke();
-    g.fillStyle = '#9aa3ad'; g.font = '11px system-ui'; g.fillText(`${Math.round(hi)} ${S.sp.unit}`, pad + 2, 12); g.fillText(`${Math.round(lo)} ${S.sp.unit}`, pad + 2, H - 22); $('ln-plabel').textContent = S.sp.label;
-    g.textAlign = 'right'; g.fillText(fmtLen(S.L), W - pad, H - 4); g.textAlign = 'left'; g.fillText('0', pad, H - 4);
-    if (hoverI != null) { g.strokeStyle = '#fff8'; g.beginPath(); g.moveTo(X(hoverI), 0); g.lineTo(X(hoverI), H - 18); g.stroke(); }
-    $('ln-pinfo').textContent = `${fmtLen(S.L)} · ${N} samples every ${fmtLen(S.step)}`; }
-  { const [g, W, H] = prep($('ln-spec')); const k0 = 1, k1 = S.kmax, pad = 8, X = k => pad + Math.log(k / k0) / Math.log(k1 / k0) * (W - 2 * pad);
-    const dB = k => 10 * Math.log10(S.P[k] + 1e-12), top = Math.max(...Array.from({ length: k1 - 2 }, (_, i) => dB(i + 2))), Y = v => 10 + (top - v) / 60 * (H - 32);
-    for (const m of [10, 30, 100, 300, 1000, 3000, 10000, 30000, 100000]) { const k = S.L / m; if (k < k0 || k > k1) continue;
-      g.strokeStyle = '#222831'; g.beginPath(); g.moveTo(X(k), 4); g.lineTo(X(k), H - 18); g.stroke(); g.fillStyle = '#6b7480'; g.font = '10px system-ui'; g.textAlign = 'center'; g.fillText(fmtLen(m), X(k), H - 5); }
-    g.strokeStyle = '#4cc3a4'; g.lineWidth = 1.3; g.beginPath(); for (let k = 2; k < k1; k++) g[k > 2 ? 'lineTo' : 'moveTo'](X(k), Math.min(H - 18, Y(dB(k)))); g.stroke();
-    S.peaks.forEach((k, i) => { const x = X(k), y = Math.min(H - 18, Y(dB(k))); g.fillStyle = k === sel ? '#f5a524' : '#9aa3ad'; g.beginPath(); g.arc(x, y, k === sel ? 5 : 3.5, 0, 7); g.fill();
-      if (i < 3 || k === sel) { g.font = (k === sel ? '600 ' : '') + '10.5px system-ui'; g.textAlign = 'center'; g.fillText(fmtLen(lam(k)), x, Math.max(10, y - 8)); } });
-    g.textAlign = 'left'; g.fillStyle = '#6b7480'; g.font = '10px system-ui'; g.fillText('wavelength (log) →', pad, H - 5 > 0 ? 12 : 0); }
-  const p = S.peaks.slice(0, 3).map(k => `${fmtLen(lam(k))} (${Math.round(100 * S.share(k))} %)`).join(', ');
-  $('ln-stats').innerHTML = `<div><span>${S.sp.unit ? 'relief' : 'brightness range'}</span> ${Math.round(S.relief)} ${S.sp.unit}</div><div><span>tile pixel</span> ${fmtLen(S.pixel_m)} (z${S.z})</div>
-    <div style="grid-column:1/3"><span>strongest rhythms</span> ${p || '–'}</div>
-    <div style="grid-column:1/3"><span>selected</span> <b style="color:var(--peak)">${fmtLen(lam(sel))}</b> = ${sel} cycles along the line</div>`;
-  describe();
-}
-addEventListener('resize', () => window.RUMBLE_TAB === 'line' && draw());
-$('ln-spec').onclick = ev => { if (!S) return; const r = $('ln-spec').getBoundingClientRect(), x = ev.clientX - r.left, pad = 8, W = r.width;
-  const kx = Math.exp((x - pad) / (W - 2 * pad) * Math.log(S.kmax)); let best = S.peaks[0], bd = 1e9;
-  for (let k = Math.max(2, Math.floor(kx * .85)); k <= Math.min(S.kmax - 1, Math.ceil(kx * 1.18)); k++) { const d = -S.P[k]; if (d < bd) { bd = d; best = k; } }
-  sel = best; draw(); };
-$('ln-prof').onmousemove = ev => { if (!S) return; const r = $('ln-prof').getBoundingClientRect(); hoverI = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - r.left - 8) / (r.width - 16) * (N - 1))));
-  cursor.setLngLat(S.pts[hoverI]).addTo(map); draw(); };
-$('ln-prof').onmouseleave = () => { hoverI = null; cursor.remove(); draw(); };
-
-// ---------- sound ----------
-let mode = 'loop';
-$('ln-mode').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; mode = b.dataset.m; [...$('ln-mode').children].forEach(x => x.classList.toggle('on', x === b)); describe(); };
-$('ln-dur').oninput = () => { $('ln-durv').textContent = $('ln-dur').value + ' s'; describe(); };
-$('ln-note').onchange = describe;
-const note = () => NOTES[+$('ln-note').value];
-function status(on) { const m = { loop: 'Wave', tone: 'Tone', sweep: 'Sweep' }[mode]; $('ln-status').textContent = S ? `${on ? 'playing' : 'ready'}: ${m} · ${note().name} · ${$('ln-dur').value} s` : 'loading line…'; }
-function describe() {
-  status(!!src);
-  if (!S) return; const n = note(), fl = n.f / sel;
-  $('ln-mapdesc').innerHTML = mode === 'sweep'
-    ? `Travel along the line in ${$('ln-dur').value} s; pitch follows elevation over two octaves around ${n.name}.`
-    : `The line is played ${fl.toFixed(1)} times per second, so the <b style="color:var(--peak)">${fmtLen(lam(sel))}</b> rhythm sounds as ${n.name} (${n.f.toFixed(1)} Hz)` +
-      (mode === 'loop' ? '; all other rhythms of the landscape become its overtones and undertones.' : ', isolated from the rest of the landscape.');
-}
-function wavetable() {
-  let w = Float64Array.from(S.d);
-  if (mode === 'tone') { const re = Float64Array.from(w), im = new Float64Array(N); fft(re, im); const bw = Math.max(1, Math.round(sel * 0.12));
-    for (let k = 0; k < N; k++) { const kk = Math.min(k, N - k); if (Math.abs(kk - sel) > bw) { re[k] = 0; im[k] = 0; } } fft(re, im, true); w = re; }
-  const mx = Math.max(...w.map(Math.abs)) || 1; return w.map(v => v / mx);
-}
-function synth() {
-  const T = +$('ln-dur').value, n = Math.round(T * SR), out = new Float32Array(n), f = note().f;
-  if (mode === 'sweep') {
-    const e = S.e, lo = Math.min(...e), hi = Math.max(...e); let ph = 0;
-    for (let i = 0; i < n; i++) { const x = i / n * (N - 1), j = Math.floor(x), v = e[j] + (e[Math.min(N - 1, j + 1)] - e[j]) * (x - j), u = (v - lo) / (hi - lo || 1);
-      ph += 2 * Math.PI * f * 2 ** (2 * (u - 0.5)) / SR; out[i] = 0.7 * Math.sin(ph) + 0.2 * Math.sin(2 * ph) + 0.1 * Math.sin(3 * ph); }
-  } else {
-    const w = wavetable(), fl = f / sel; let ph = 0;
-    for (let i = 0; i < n; i++) { const x = ph * N, j = Math.floor(x), t = x - j; out[i] = w[j % N] * (1 - t) + w[(j + 1) % N] * t; ph = (ph + fl / SR) % 1; }
-  }
-  const fade = Math.round(0.02 * SR); for (let i = 0; i < fade; i++) { out[i] *= i / fade; out[n - 1 - i] *= i / fade; }
-  let mx = 0; for (const v of out) mx = Math.max(mx, Math.abs(v)); for (let i = 0; i < n; i++) out[i] *= 0.9 / (mx || 1);
-  return out;
-}
-let ctx = null, src = null, anim = null;
-function stop() { if (src) { src.onended = null; try { src.stop(); } catch {} src = null; } cancelAnimationFrame(anim); $('ln-play').textContent = '▶ Listen'; $('ln-play').classList.remove('on'); status(); if (hoverI == null) cursor.remove(); }
-$('ln-play').onclick = () => {
-  if (src) return stop(); if (!S) return;
-  ctx = ctx || new AudioContext(); const data = synth(), buf = ctx.createBuffer(1, data.length, SR); buf.copyToChannel(data, 0);
-  src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.onended = stop; const t0 = ctx.currentTime; src.start();
-  $('ln-play').textContent = '■ Stop'; $('ln-play').classList.add('on'); status(true);
-  if (mode === 'sweep') { const T = +$('ln-dur').value; const tick = () => { const u = (ctx.currentTime - t0) / T; if (u > 1 || !src) return; cursor.setLngLat(S.pts[Math.min(N - 1, Math.round(u * (N - 1)))]).addTo(map); anim = requestAnimationFrame(tick); }; tick(); }
-};
-
-// ---------- export ----------
-function meta() {
-  const p = $('ln-preset').value === 'custom' ? null : PRESETS[+$('ln-preset').value], n = note();
-  return { title: `Rumbles of the Earth – ${p ? p.name : 'line at ' + A.map(v => v.toFixed(4)).join(', ')}`, place: p ? p.name : null,
-    start_lonlat: A.map(v => +v.toFixed(5)), end_lonlat: B.map(v => +v.toFixed(5)), length_m: Math.round(S.L), samples: N, sample_spacing_m: +S.step.toFixed(2),
-    signal: S.sp.unit ? 'elevation (m)' : 'basemap brightness (0–255, Rec. 709 luma)', signal_source: S.sp.source, tile_zoom: S.z, tile_pixel_m: +S.pixel_m.toFixed(1),
-    range: Math.round(S.relief), strongest_wavelengths_m: S.peaks.slice(0, 5).map(k => Math.round(lam(k))),
-    sound: { mode: { loop: 'wave', tone: 'tone', sweep: 'sweep' }[mode], note: n.name, note_hz: +n.f.toFixed(2), duration_s: +$('ln-dur').value, sample_rate: SR,
-      selected_wavelength_m: Math.round(lam(sel)), mapping: mode === 'sweep' ? 'pitch = note × 2^(2·(elevation_norm − 0.5)), travel time = duration'
-        : `profile played ${(n.f / sel).toFixed(3)} times per second; the selected wavelength sounds at the note frequency` },
-    elevation_profile_m: Array.from(S.e, v => Math.round(v * 10) / 10), created: new Date().toISOString(), app: location.href.split('#')[0] };
-}
-const slug = () => { const m = meta(); return `rumbles_${(m.place || `${A[1].toFixed(3)}_${A[0].toFixed(3)}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}_${m.sound.mode}_${fmtLen(lam(sel)).replace(' ', '')}_${m.sound.note.replace('♯', 's')}`; };
-function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
-function wavBlob(data, m) {
-  const enc = s => new TextEncoder().encode(s), chunk = (id, bytes) => { const pad = bytes.length % 2, b = new Uint8Array(8 + bytes.length + pad), dv = new DataView(b.buffer);
-    b.set(enc(id)); dv.setUint32(4, bytes.length, true); b.set(bytes, 8); return b; };
-  const z = s => { const b = enc(s + '\0'); return b; };
-  const cmt = `${m.place || 'Line'} | start ${m.start_lonlat.join(',')} end ${m.end_lonlat.join(',')} (lon,lat WGS84) | length ${m.length_m} m | selected wavelength ${m.sound.selected_wavelength_m} m -> ${m.sound.note} | mode ${m.sound.mode} | signal: ${m.signal}, ${m.signal_source}`;
-  const info = [chunk('INAM', z(m.title)), chunk('ICMT', z(cmt)), chunk('ISFT', z('Rumbles of the Earth – line samples (MEO Lab, University of Bonn)')), chunk('ICRD', z(m.created.slice(0, 10)))];
-  const infoLen = info.reduce((s, c) => s + c.length, 4), list = new Uint8Array(8 + infoLen), dvl = new DataView(list.buffer);
-  list.set(enc('LIST')); dvl.setUint32(4, infoLen, true); list.set(enc('INFO'), 8); let o = 12; for (const c of info) { list.set(c, o); o += c.length; }
-  const pcm = new Int16Array(data.length); for (let i = 0; i < data.length; i++) pcm[i] = Math.max(-1, Math.min(1, data[i])) * 32767;
-  const h = new ArrayBuffer(36), dv = new DataView(h), w = (p, s) => new Uint8Array(h, p, 4).set(enc(s));
-  // RIFF size = file size − 8 = 28 (WAVE + fmt chunk) + LIST + 8 (data header) + pcm
-  w(0, 'RIFF'); dv.setUint32(4, 36 + list.length + pcm.byteLength, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
-  const dh = new ArrayBuffer(8), dd = new DataView(dh); new Uint8Array(dh, 0, 4).set(enc('data')); dd.setUint32(4, pcm.byteLength, true);
-  const blob = new Blob([h, list, dh, pcm.buffer], { type: 'audio/wav' });
-  return blob;
-}
-$('ln-wav').onclick = () => { if (S) download(wavBlob(synth(), meta()), slug() + '.wav'); };
-$('ln-json').onclick = () => { if (S) download(new Blob([JSON.stringify(meta(), null, 1)], { type: 'application/json' }), slug() + '.json'); };
-
-})();
-
-// ================================================================ tabs
-window.RUMBLE_TAB = 'area';
-function setTab(t) {
-  if (t === window.RUMBLE_TAB) return;
-  window.RUMBLE_TAB = t;
-  for (const b of ui('tabs').children) b.classList.toggle('on', b.dataset.t === t);
-  ui('tab-area').hidden = t !== 'area'; ui('tab-line').hidden = t !== 'line'; ui('roi').style.display = t === 'area' ? '' : 'none';
-  if (t === 'line' && playing) ui('play').click();          // one sound at a time
-  window.lineTab(t === 'line');
-  if (t === 'area') refresh('moveend');
-  history.replaceState(null, '', t === 'line' ? '#line' : location.pathname + location.search);
-}
-ui('tabs').onclick = e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); };
-if (location.hash === '#line') setTab('line');
-addEventListener('hashchange', () => setTab(location.hash === '#line' ? 'line' : 'area'));
-</script>
+<script src="js/engine.js"></script>
+<script src="js/map.js"></script>
+<script src="js/analysis.js"></script>
+<script src="js/fields.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/plots.js"></script>
+<script src="js/area.js"></script>
+<script src="js/line.js"></script>
+<script src="js/tabs.js"></script>
+<script src="js/explore.js"></script>
+<script src="js/state.js"></script>
 </body>
 </html>
