@@ -207,12 +207,13 @@ $('ln-mode').onclick = ev => { const b = ev.target.closest('button'); if (!b) re
 $('ln-dur').oninput = () => { $('ln-durv').textContent = $('ln-dur').value + ' s'; describe(); window.saveState?.(); };
 $('ln-note').onchange = () => { describe(); window.saveState?.(); };
 const note = () => NOTES[+$('ln-note').value];
-function status(on) { const m = { loop: 'Wave', tone: 'Tone', sweep: 'Sweep' }[mode]; $('ln-status').textContent = S ? `${on ? 'playing' : 'ready'}: ${m} · ${note().name} · ${$('ln-dur').value} s` : 'loading line…'; }
+const lineDur = () => window.sampleSeconds ? window.sampleSeconds() : +$('ln-dur').value;
+function status(on) { const m = { loop: 'Wave', tone: 'Tone', sweep: 'Sweep' }[mode]; $('ln-status').textContent = S ? `${on ? 'playing' : 'ready'}: ${m} · ${note().name} · ${+lineDur().toFixed(2)} s` : 'loading line…'; }
 function describe() {
   status(!!src);
   if (!S) return; const n = note(), fl = n.f / sel;
   $('ln-mapdesc').innerHTML = mode === 'sweep'
-    ? `Travel along the line in ${$('ln-dur').value} s; pitch follows elevation over two octaves around ${n.name}.`
+    ? `Travel along the line in ${+lineDur().toFixed(2)} s; pitch follows elevation over two octaves around ${n.name}.`
     : `The line is played ${fl.toFixed(1)} times per second, so the <b style="color:var(--peak)">${fmtLen(lam(sel))}</b> rhythm sounds as ${n.name} (${n.f.toFixed(1)} Hz)` +
       (mode === 'loop' ? '; all other rhythms of the landscape become its overtones and undertones.' : ', isolated from the rest of the landscape.');
 }
@@ -222,17 +223,17 @@ function wavetable() {
     for (let k = 0; k < N; k++) { const kk = Math.min(k, N - k); if (Math.abs(kk - sel) > bw) { re[k] = 0; im[k] = 0; } } fft(re, im, true); w = re; }
   const mx = Math.max(...w.map(Math.abs)) || 1; return w.map(v => v / mx);
 }
-function synth() {
-  const T = +$('ln-dur').value, n = Math.round(T * SR), out = new Float32Array(n), f = note().f;
+function synth(sr = SR, T = lineDur()) {
+  const n = Math.round(T * sr), out = new Float32Array(n), f = note().f;
   if (mode === 'sweep') {
     const e = S.e, lo = Math.min(...e), hi = Math.max(...e); let ph = 0;
     for (let i = 0; i < n; i++) { const x = i / n * (N - 1), j = Math.floor(x), v = e[j] + (e[Math.min(N - 1, j + 1)] - e[j]) * (x - j), u = (v - lo) / (hi - lo || 1);
-      ph += 2 * Math.PI * f * 2 ** (2 * (u - 0.5)) / SR; out[i] = 0.7 * Math.sin(ph) + 0.2 * Math.sin(2 * ph) + 0.1 * Math.sin(3 * ph); }
+      ph += 2 * Math.PI * f * 2 ** (2 * (u - 0.5)) / sr; out[i] = 0.7 * Math.sin(ph) + 0.2 * Math.sin(2 * ph) + 0.1 * Math.sin(3 * ph); }
   } else {
     const w = wavetable(), fl = f / sel; let ph = 0;
-    for (let i = 0; i < n; i++) { const x = ph * N, j = Math.floor(x), t = x - j; out[i] = w[j % N] * (1 - t) + w[(j + 1) % N] * t; ph = (ph + fl / SR) % 1; }
+    for (let i = 0; i < n; i++) { const x = ph * N, j = Math.floor(x), t = x - j; out[i] = w[j % N] * (1 - t) + w[(j + 1) % N] * t; ph = (ph + fl / sr) % 1; }
   }
-  const fade = Math.round(0.02 * SR); for (let i = 0; i < fade; i++) { out[i] *= i / fade; out[n - 1 - i] *= i / fade; }
+  const fade = Math.round(0.02 * sr); for (let i = 0; i < fade; i++) { out[i] *= i / fade; out[n - 1 - i] *= i / fade; }
   let mx = 0; for (const v of out) mx = Math.max(mx, Math.abs(v)); for (let i = 0; i < n; i++) out[i] *= 0.9 / (mx || 1);
   return out;
 }
@@ -243,7 +244,7 @@ $('ln-play').onclick = () => {
   const ctx = Engine.ensure(); Engine.claim('line', stop); const data = synth(), buf = ctx.createBuffer(1, data.length, SR); buf.copyToChannel(data, 0);
   src = ctx.createBufferSource(); src.buffer = buf; src.connect(Engine.master); src.onended = stop; const t0 = ctx.currentTime; src.start();
   $('ln-play').textContent = '■ Stop'; $('ln-play').classList.add('on'); status(true);
-  if (mode === 'sweep') { const T = +$('ln-dur').value; const tick = () => { const u = (ctx.currentTime - t0) / T; if (u > 1 || !src) return; cursor.setLngLat(S.pts[Math.min(N - 1, Math.round(u * (N - 1)))]).addTo(map); anim = requestAnimationFrame(tick); }; tick(); }
+  if (mode === 'sweep') { const T = lineDur(); const tick = () => { const u = (ctx.currentTime - t0) / T; if (u > 1 || !src) return; cursor.setLngLat(S.pts[Math.min(N - 1, Math.round(u * (N - 1)))]).addTo(map); anim = requestAnimationFrame(tick); }; tick(); }
 };
 
 // ---------- export ----------
@@ -253,31 +254,15 @@ function meta() {
     start_lonlat: A.map(v => +v.toFixed(5)), end_lonlat: B.map(v => +v.toFixed(5)), length_m: Math.round(S.L), samples: N, sample_spacing_m: +S.step.toFixed(2),
     signal: S.sp.unit ? 'elevation (m)' : 'basemap brightness (0–255, Rec. 709 luma)', signal_source: S.sp.source, tile_zoom: S.z, tile_pixel_m: +S.pixel_m.toFixed(1),
     range: Math.round(S.relief), strongest_wavelengths_m: S.peaks.slice(0, 5).map(k => Math.round(lam(k))),
-    sound: { mode: { loop: 'wave', tone: 'tone', sweep: 'sweep' }[mode], note: n.name, note_hz: +n.f.toFixed(2), duration_s: +$('ln-dur').value, sample_rate: SR,
+    sound: { mode: { loop: 'wave', tone: 'tone', sweep: 'sweep' }[mode], note: n.name, note_hz: +n.f.toFixed(2), duration_s: +lineDur().toFixed(3), sample_rate: SR,
       selected_wavelength_m: Math.round(lam(sel)), mapping: mode === 'sweep' ? 'pitch = note × 2^(2·(elevation_norm − 0.5)), travel time = duration'
         : `profile played ${(n.f / sel).toFixed(3)} times per second; the selected wavelength sounds at the note frequency` },
     elevation_profile_m: Array.from(S.e, v => Math.round(v * 10) / 10), created: new Date().toISOString(), app: location.href.split('#')[0] };
 }
 const slug = () => { const m = meta(); return `rumbles_${(m.place || `${A[1].toFixed(3)}_${A[0].toFixed(3)}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}_${m.sound.mode}_${fmtLen(lam(sel)).replace(' ', '')}_${m.sound.note.replace('♯', 's')}`; };
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
-function wavBlob(data, m) {
-  const enc = s => new TextEncoder().encode(s), chunk = (id, bytes) => { const pad = bytes.length % 2, b = new Uint8Array(8 + bytes.length + pad), dv = new DataView(b.buffer);
-    b.set(enc(id)); dv.setUint32(4, bytes.length, true); b.set(bytes, 8); return b; };
-  const z = s => { const b = enc(s + '\0'); return b; };
-  const cmt = `${m.place || 'Line'} | start ${m.start_lonlat.join(',')} end ${m.end_lonlat.join(',')} (lon,lat WGS84) | length ${m.length_m} m | selected wavelength ${m.sound.selected_wavelength_m} m -> ${m.sound.note} | mode ${m.sound.mode} | signal: ${m.signal}, ${m.signal_source}`;
-  const info = [chunk('INAM', z(m.title)), chunk('ICMT', z(cmt)), chunk('ISFT', z('Rumbles of the Earth – line samples (MEO Lab, University of Bonn)')), chunk('ICRD', z(m.created.slice(0, 10)))];
-  const infoLen = info.reduce((s, c) => s + c.length, 4), list = new Uint8Array(8 + infoLen), dvl = new DataView(list.buffer);
-  list.set(enc('LIST')); dvl.setUint32(4, infoLen, true); list.set(enc('INFO'), 8); let o = 12; for (const c of info) { list.set(c, o); o += c.length; }
-  const pcm = new Int16Array(data.length); for (let i = 0; i < data.length; i++) pcm[i] = Math.max(-1, Math.min(1, data[i])) * 32767;
-  const h = new ArrayBuffer(36), dv = new DataView(h), w = (p, s) => new Uint8Array(h, p, 4).set(enc(s));
-  // RIFF size = file size − 8 = 28 (WAVE + fmt chunk) + LIST + 8 (data header) + pcm
-  w(0, 'RIFF'); dv.setUint32(4, 36 + list.length + pcm.byteLength, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
-  const dh = new ArrayBuffer(8), dd = new DataView(dh); new Uint8Array(dh, 0, 4).set(enc('data')); dd.setUint32(4, pcm.byteLength, true);
-  const blob = new Blob([h, list, dh, pcm.buffer], { type: 'audio/wav' });
-  return blob;
-}
-$('ln-wav').onclick = () => { if (S) download(wavBlob(synth(), meta()), slug() + '.wav'); };
+// for the sampler: render the current line sound at any rate/length, with its root note and metadata
+window.lineRender = (sr, T) => S ? { data: synth(sr, T), root: 24 + +$('ln-note').value, meta: meta(), slug: slug() } : null;
 $('ln-json').onclick = () => { if (S) download(new Blob([JSON.stringify(meta(), null, 1)], { type: 'application/json' }), slug() + '.json'); };
 
 })();

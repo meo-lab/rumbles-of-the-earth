@@ -1,7 +1,7 @@
 // ================================================================ permalinks
 // Everything needed to recreate a sound lives in the URL hash, e.g.
 //   #v=area&c=7.0982,50.7339,12&f=lc&b=esri
-//   #v=line&la=102.2,39.8&lb=102.6,39.8&ls=elev&lm=loop&ln=21&ld=3&m=studio
+//   #v=line&la=102.2,39.8&lb=102.6,39.8&ls=elev&lm=loop&ln=21&ld=3&sp=<sampler settings>&m=studio
 // Old links of the form #line still work.
 
 function readState() {
@@ -31,7 +31,7 @@ function writeState() {
     q.set('ls', l.sig);
     if (uiMode === 'studio') { q.set('lm', l.mode); q.set('ln', l.note); q.set('ld', l.dur); }
   }
-  if (uiMode === 'studio') q.set('m', 'studio');
+  if (uiMode === 'studio') { q.set('sp', window.samplerGet()); q.set('m', 'studio'); }
   history.replaceState(null, '', '#' + q.toString().replace(/%2C/g, ','));
 }
 let saveTimer = null, stateReady = false;
@@ -43,6 +43,8 @@ window.saveState = (now = false) => {
 
 function applyState(st) {
   if (st.m === 'studio') setUIMode('studio', false);
+  if (st.sp) window.samplerSet(st.sp);
+  else if (st.ld) { ui('smp-sec').value = st.ld; ui('smp-sec').dispatchEvent(new Event('input')); }   // older links: Line length
   const c = nums(st.c);
   if (c && c.length === 3) map.jumpTo({ center: [c[0], c[1]], zoom: c[2] });
   if (st.b && SOURCES[st.b]) ui('source').value = st.b;

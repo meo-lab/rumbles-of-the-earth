@@ -130,3 +130,16 @@
     /* frame the sticky Listen buttons so scrolled content doesn't peek around them */
     #play, #ln-play { box-shadow: 0 0 0 9px var(--panel), 0 12px 14px rgba(0,0,0,.45) !important; }
   }
+
+  /* ---------------------------------------------------------- sampler */
+  body.tab-line .area-only, body:not(.tab-line) .line-only { display:none !important; }
+  .env { display:grid; grid-template-columns:1fr; gap:6px; }
+  .env label .v { min-width:34px; }
+  #smp-bpm { width:64px; background:#232932; color:var(--fg); border:1px solid #333b46; border-radius:6px; padding:5px; font:inherit; }
+  .kbd { position:relative; height:118px; margin-top:8px; display:flex; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .kbd .w { flex:1; background:#e9e6df; border:1px solid #111; border-radius:0 0 6px 6px; position:relative; display:flex;
+    align-items:flex-end; justify-content:center; padding-bottom:6px; font-size:11px; color:#555; cursor:pointer; }
+  .kbd .w.root { color:#b06d12; font-weight:700; }
+  .kbd .b { position:absolute; top:0; height:62%; background:#1b1d21; border:1px solid #000; border-radius:0 0 5px 5px; z-index:2; cursor:pointer; }
+  .kbd .on { background:var(--accent) !important; color:#111; }
+  @media (pointer: coarse) { .desk-only { display:none; } .kbd { height:140px; } }

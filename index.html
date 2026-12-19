@@ -145,7 +145,7 @@
           </div>
           <label class="ln-muted">note <select id="ln-note"></select></label>
         </div>
-        <div class="ln-row muted" style="margin-bottom:8px">
+        <div class="ln-row muted" style="margin-bottom:8px" hidden>
           <label>length <input type="range" id="ln-dur" min="0.5" max="10" step="0.5" value="3"> <b id="ln-durv" style="color:var(--text)">3 s</b></label>
         </div>
         <div class="ln-muted" id="ln-mapdesc" style="margin-bottom:8px"></div>
@@ -154,6 +154,37 @@
       <div class="ln-muted" style="font-size:11px">Elevation: AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1, USGS 3DEP and others), sampled at the finest tile level that fits the line.
         Exported WAV files carry the line's coordinates in their metadata.</div>
     </div>
+    <!-- ============================================================ SAMPLER (Studio, both tabs) -->
+    <details class="studio" id="sampler" open>
+      <summary>Sample &amp; export</summary>
+      <div class="ln-row area-only"><span class="ln-muted">sound</span>
+        <div class="ln-seg" id="smp-type"><button data-v="noise" class="on" title="the place's spectrum as shaped noise">Noise texture</button><button data-v="pad" title="the place's spectrum, filtered through the harmonics of the root note">Tuned pad</button></div></div>
+      <label class="area-only">Root note <select id="smp-root"></select></label>
+      <div class="ln-muted line-only">Root note = the note chosen under Sound design.</div>
+      <div class="ln-row"><span class="ln-muted">length</span>
+        <div class="ln-seg" id="smp-lenmode"><button data-v="sec" class="on">seconds</button><button data-v="bars">bars @ BPM</button></div></div>
+      <label id="smp-secrow">Seconds <input id="smp-sec" type="range" min="0.5" max="30" step="0.5" value="4"><span class="v" id="smp-sec_v"></span></label>
+      <div class="ln-row" id="smp-barsrow" hidden>
+        <label>BPM <input id="smp-bpm" type="number" min="40" max="240" step="1" value="120"></label>
+        <label>bars <select id="smp-bars"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option></select></label>
+        <span class="ln-muted" id="smp-barsinfo"></span>
+      </div>
+      <label>Seamless loop <input id="smp-loop" type="checkbox" checked style="flex:0"></label>
+      <div class="env">
+        <label>Attack <input id="smp-a" type="range" min="0" max="2" step="0.01" value="0.02"><span class="v" id="smp-a_v"></span></label>
+        <label>Decay <input id="smp-d" type="range" min="0" max="2" step="0.01" value="0.3"><span class="v" id="smp-d_v"></span></label>
+        <label>Sustain <input id="smp-s" type="range" min="0" max="1" step="0.01" value="0.8"><span class="v" id="smp-s_v"></span></label>
+        <label>Release <input id="smp-r" type="range" min="0" max="4" step="0.01" value="0.5"><span class="v" id="smp-r_v"></span></label>
+      </div>
+      <div class="hint" style="margin-top:-6px">Envelope shapes one-shots (loop off) and keyboard notes; loops stay seamless.</div>
+      <label>Low-pass <input id="smp-cut" type="range" min="0" max="1" step="0.001" value="1"><span class="v" id="smp-cut_v"></span></label>
+      <label>Resonance <input id="smp-q" type="range" min="0.5" max="12" step="0.1" value="0.7"><span class="v" id="smp-q_v"></span></label>
+      <label>Format <select id="smp-fmt"><option value="48000/24">48 kHz · 24-bit</option><option value="44100/24">44.1 kHz · 24-bit</option><option value="44100/16">44.1 kHz · 16-bit</option></select></label>
+      <div class="section">Play it <small class="desk-only">computer keys A W S E D F T G Y H U J K</small></div>
+      <div class="kbd" id="kbd"></div>
+      <div class="row"><button id="smp-export">⬇ Export sample (WAV)</button></div>
+      <div class="hint">WAV files carry the root note and loop points (<code>smpl</code> chunk) and tempo (<code>acid</code> chunk), so Ableton Simpler, Logic Sampler, Kontakt and others map them across the keyboard and loop them automatically. Peak normalised to −1 dBFS.</div>
+    </details>
     <div id="toast"></div>
   </div>
 </div>
@@ -168,6 +199,7 @@
 <script src="js/line.js"></script>
 <script src="js/tabs.js"></script>
 <script src="js/explore.js"></script>
+<script src="js/sampler.js"></script>
 <script src="js/state.js"></script>
 </body>
 </html>

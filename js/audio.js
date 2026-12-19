@@ -10,35 +10,58 @@ const kOfAudio = f => K0 * Math.pow(f / +ui('base').value, 1 / +ui('comp').value
 let ctx = null, master = null, current = null, last = null;
 const L = 1 << 15;
 
-function synthBuffer(res) {
-  const sr = ctx.sampleRate, alpha = +ui('alpha').value;
+const midiHz = m => 440 * 2 ** ((m - 69) / 12);
+const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const midiName = m => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+// Area sound settings live in the Studio "Sample" section; defaults apply in Explore
+function areaSoundOpts() {
+  const t = document.querySelector('#smp-type button.on');
+  return { type: t ? t.dataset.v : 'noise', root: +(ui('smp-root')?.value || 45) };
+}
+
+// One period (Lf samples, Lf a power of two) of the Area sound: the radial spectrum P(k), mapped to audio
+// frequencies, with random phases. 'pad' keeps only narrow resonances at the harmonics of the root note.
+// Returns a Float64Array with RMS 1. The result loops seamlessly every Lf samples.
+function areaPeriod(res, sr, Lf, opts = areaSoundOpts()) {
+  const alpha = +ui('alpha').value;
   const { P, mpp, N, R } = res;
   const logP = new Float64Array(R + 1);
   for (let r = 1; r <= R; r++) logP[r] = Math.log(P[r] * Math.pow(r, alpha) + 1e-30);
-  const re = new Float64Array(L), im = new Float64Array(L);
-  const lrMin = 0, lrMax = Math.log(R);
-  for (let b = 1; b < L / 2; b++) {
-    const f = b * sr / L;
+  const re = new Float64Array(Lf), im = new Float64Array(Lf);
+  const lrMax = Math.log(R), f0 = midiHz(opts.root), binHz = sr / Lf;
+  for (let b = 1; b < Lf / 2; b++) {
+    const f = b * binHz;
     if (f < 25 || f > 14000) continue;
     const r = kOfAudio(f) * N * mpp;         // radial bin in the N-grid
     if (r < 1 || r > R) continue;
+    let comb = 1;
+    if (opts.type === 'pad') {
+      const h = Math.max(1, Math.round(f / f0)), d = f - h * f0, bw = Math.max(0.8 * binHz, 0.003 * f);
+      comb = Math.exp(-0.5 * (d / bw) ** 2);
+      if (comb < 1e-3) continue;
+    }
     const r0 = Math.floor(r), r1 = Math.min(R, r0 + 1), t = r - r0;
     const lp = logP[r0] * (1 - t) + logP[r1] * t;
     // soft taper at both ends of the visible band (in log r) to avoid hard edges
-    const u = (Math.log(r) - lrMin) / (lrMax - lrMin);
+    const u = Math.log(r) / lrMax;
     const taper = Math.min(1, u / 0.12, (1 - u) / 0.12);
-    const amp = Math.exp(lp / 2) * Math.max(0, taper) / Math.sqrt(f);  // 1/sqrt(f): flat → pink
+    const amp = comb * Math.exp(lp / 2) * Math.max(0, taper) / Math.sqrt(f);  // 1/sqrt(f): flat → pink
     const ph = Math.random() * 2 * Math.PI;
     re[b] = amp * Math.cos(ph); im[b] = amp * Math.sin(ph);
-    re[L - b] = re[b]; im[L - b] = -im[b];
+    re[Lf - b] = re[b]; im[Lf - b] = -im[b];
   }
   fft(re, im, true);
   let rms = 0;
-  for (let i = 0; i < L; i++) rms += re[i] * re[i];
-  rms = Math.sqrt(rms / L) || 1;
-  const buf = ctx.createBuffer(1, L, sr);
-  const ch = buf.getChannelData(0);
-  for (let i = 0; i < L; i++) ch[i] = Math.max(-1, Math.min(1, re[i] / rms * 0.18));
+  for (let i = 0; i < Lf; i++) rms += re[i] * re[i];
+  rms = Math.sqrt(rms / Lf) || 1;
+  for (let i = 0; i < Lf; i++) re[i] /= rms;
+  return re;
+}
+
+function synthBuffer(res) {
+  const sr = ctx.sampleRate, x = areaPeriod(res, sr, L);
+  const buf = ctx.createBuffer(1, L, sr), ch = buf.getChannelData(0);
+  for (let i = 0; i < L; i++) ch[i] = Math.max(-1, Math.min(1, x[i] * 0.18));
   return buf;
 }
 
@@ -98,27 +121,3 @@ ui('play').onclick = () => {
   if (last) updateSound(last);
   ui('play').textContent = '■ Stop'; ui('play').classList.add('on');
 };
-
-// WAV export of 5 s of the current loop
-ui('wav').onclick = () => {
-  if (!last) return;
-  if (!ctx) { ctx = Engine.ensure(); master = Engine.master; }
-  const buf = synthBuffer(last), sr = buf.sampleRate, n = sr * 5;
-  const src = buf.getChannelData(0), g = loudnessOf(last) * +ui('vol').value;
-  const dv = new DataView(new ArrayBuffer(44 + n * 2));
-  const ws = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
-  ws(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); ws(8, 'WAVEfmt ');
-  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
-  dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true); dv.setUint16(32, 2, true);
-  dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) {
-    const fade = Math.min(1, i / 2000, (n - i) / 2000);
-    dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, src[i % L] * g * fade)) * 32767, true);
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([dv], { type: 'audio/wav' }));
-  const c = map.getCenter();
-  a.download = `rumble_${c.lat.toFixed(3)}_${c.lng.toFixed(3)}_z${map.getZoom().toFixed(1)}.wav`;
-  a.click();
-};
-

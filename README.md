@@ -13,10 +13,19 @@ what you hear and a "sound fingerprint". *Studio* reveals the analysis plots and
 musicians and researchers. Every view has a **permalink** (URL hash) that reopens the exact place, layer, line and
 sound settings; the Share buttons copy it.
 
+**Samples for music (Studio → Sample & export).** Both tabs feed one sampler: render → seamless loop (equal-power
+crossfade) → optional low-pass → ADSR envelope for one-shots → peak-normalised to −1 dBFS → WAV (48 kHz/24-bit by
+default). The WAV carries the root note and loop points in a `smpl` chunk and root/tempo/beats in an `acid` chunk, so
+samplers (Ableton Simpler, Logic Sampler, Kontakt, …) map and loop it automatically; coordinates and data source are in
+the INFO comment. Lengths can be set in seconds or in bars at a BPM. Area sounds come as a *noise texture* or a *tuned
+pad* (the place's spectrum filtered through the harmonics of a root note). A one-octave keyboard (on screen, multi-touch,
+or computer keys A–K) plays the current sample across pitches. Explore's *Save sound* uses the same pipeline with defaults.
+
 **Code layout** (plain `<script>` files sharing one scope, loaded in this order): `js/engine.js` (one shared
 AudioContext, iOS workarounds, one sound at a time) · `js/map.js` · `js/analysis.js` (FFT, field analysis) ·
 `js/fields.js` (data layers, SatCLIP worker) · `js/audio.js` (Area sound) · `js/plots.js` · `js/area.js` ·
-`js/line.js` (Line tab) · `js/tabs.js` · `js/explore.js` (Explore/Studio, explanations) · `js/state.js` (permalinks).
+`js/line.js` (Line tab) · `js/tabs.js` · `js/explore.js` (Explore/Studio, explanations) · `js/sampler.js` (sample
+rendering, WAV writer, keyboard) · `js/state.js` (permalinks).
 
 ## How it works
 
