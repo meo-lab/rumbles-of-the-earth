@@ -1,0 +1,695 @@
+{
+ "name": "Earth beat",
+ "description": "Kick from the Great Sand Sea, snare from Manhattan, hi-hat from Tokyo, bass from the Alxa desert, melody from the Alps. 2 bars, 96 BPM, C minor.",
+ "bpm": 96,
+ "bars": 2,
+ "sounds": [
+  {
+   "id": "demo-kick",
+   "name": "Kick \u00b7 Great Sand Sea rumble",
+   "file": "demo-kick.s16",
+   "sr": 48000,
+   "root": 36,
+   "loop": false,
+   "seconds": 0.5,
+   "recipe": "#v=area&c=25.5,26,8.5&b=esri&f=rgb&ap=40,0.3,1.5,0&sp=noise,36,sec,0.5,120,2,0,0.002,0.16,0,0.06,0.28,7,48000-24,0.1606&m=keys",
+   "tab": "area",
+   "from": "keys",
+   "meta": {
+    "title": "Rumbles of the Earth \u2013 The satellite image at 26.0000, 25.5000",
+    "center_lonlat": [
+     25.5,
+     26
+    ],
+    "zoom": 8.5,
+    "view_width_m": 157396,
+    "field": "rgb",
+    "field_name": "The satellite image",
+    "spectral_slope_beta": 2.207,
+    "data_source": "basemap: Imagery \u00a9 Esri, Maxar, Earthstar Geographics",
+    "sound": {
+     "type": "noise",
+     "root": "C2",
+     "base_pitch_hz": 40,
+     "compression": 0.3,
+     "whitening": 1.5
+    },
+    "link": "http://100.124.210.116:3041/#v=area&c=25.5000,26.0000,8.50&b=esri&f=rgb&ap=40,0.3,1.5,0&sp=noise,36,sec,0.5,120,2,0,0,0.16,0,0.06,0.28,7,48000-24,0.161&m=keys"
+   }
+  },
+  {
+   "id": "demo-snare",
+   "name": "Snare \u00b7 Manhattan hiss",
+   "file": "demo-snare.s16",
+   "sr": 48000,
+   "root": 36,
+   "loop": false,
+   "seconds": 0.5,
+   "recipe": "#v=area&c=-73.985,40.758,15&b=esri&f=rgb&ap=40,0.3,1.5,0&sp=noise,36,sec,0.3,120,2,0,0.001,0.11,0,0.07,0.86,1.2,48000-24,0.1606&m=keys",
+   "tab": "area",
+   "from": "keys",
+   "meta": {
+    "title": "Rumbles of the Earth \u2013 The satellite image at 40.7580, -73.9850",
+    "center_lonlat": [
+     -73.985,
+     40.758
+    ],
+    "zoom": 15,
+    "view_width_m": 1466,
+    "field": "rgb",
+    "field_name": "The satellite image",
+    "spectral_slope_beta": 1.861,
+    "data_source": "basemap: Imagery \u00a9 Esri, Maxar, Earthstar Geographics",
+    "sound": {
+     "type": "noise",
+     "root": "C2",
+     "base_pitch_hz": 40,
+     "compression": 0.3,
+     "whitening": 1.5
+    },
+    "link": "http://100.124.210.116:3041/#v=area&c=-73.9850,40.7580,15.00&b=esri&f=rgb&ap=40,0.3,1.5,0&sp=noise,36,sec,0.5,120,2,0,0,0.11,0,0.07,0.86,1.2,48000-24,0.161&m=keys"
+   }
+  },
+  {
+   "id": "demo-hat",
+   "name": "Hi-hat \u00b7 Tokyo close-up",
+   "file": "demo-hat.s16",
+   "sr": 48000,
+   "root": 36,
+   "loop": false,
+   "seconds": 0.5,
+   "recipe": "#v=area&c=139.767,35.681,17&b=esri&f=rgb&ap=40,0.3,2.6,0&sp=noise,36,sec,0.12,120,2,0,0.001,0.035,0,0.03,1,0.7,48000-24,0.1606&m=keys",
+   "tab": "area",
+   "from": "keys",
+   "meta": {
+    "title": "Rumbles of the Earth \u2013 The satellite image at 35.6810, 139.7670",
+    "center_lonlat": [
+     139.767,
+     35.681
+    ],
+    "zoom": 17,
+    "view_width_m": 393,
+    "field": "rgb",
+    "field_name": "The satellite image",
+    "spectral_slope_beta": 2.232,
+    "data_source": "basemap: Imagery \u00a9 Esri, Maxar, Earthstar Geographics",
+    "sound": {
+     "type": "noise",
+     "root": "C2",
+     "base_pitch_hz": 40,
+     "compression": 0.3,
+     "whitening": 2.6
+    },
+    "link": "http://100.124.210.116:3041/#v=area&c=139.7670,35.6810,17.00&b=esri&f=rgb&ap=40,0.3,2.6,0&sp=noise,36,sec,0.5,120,2,0,0,0.04,0,0.03,1,0.7,48000-24,0.161&m=keys"
+   }
+  },
+  {
+   "id": "demo-bass",
+   "name": "Bass \u00b7 Alxa desert (Badain Jaran), harmonics",
+   "file": "demo-bass.s16",
+   "sr": 48000,
+   "root": 48,
+   "loop": true,
+   "seconds": 2,
+   "recipe": "#v=area&c=102.4,39.8,6&b=esri&f=rgb&ap=40,0.3,1.5,1&sp=pad,48,sec,2,120,2,1,0.005,0.3,0.9,0.1,0.5,1.2,48000-24,0.1606&m=keys",
+   "tab": "area",
+   "from": "keys",
+   "meta": {
+    "title": "Rumbles of the Earth \u2013 The satellite image at 39.8000, 102.4000",
+    "center_lonlat": [
+     102.4,
+     39.8
+    ],
+    "zoom": 6,
+    "view_width_m": 761080,
+    "field": "rgb",
+    "field_name": "The satellite image",
+    "spectral_slope_beta": 2.078,
+    "data_source": "basemap: Imagery \u00a9 Esri, Maxar, Earthstar Geographics",
+    "sound": {
+     "type": "pad",
+     "root": "C3",
+     "base_pitch_hz": 40,
+     "compression": 0.3,
+     "whitening": 1.5
+    },
+    "link": "http://100.124.210.116:3041/#v=area&c=102.4000,39.8000,6.00&b=esri&f=rgb&ap=40,0.3,1.5,1&sp=pad,48,sec,2,120,2,1,0.01,0.3,0.9,0.1,0.5,1.2,48000-24,0.161&m=keys"
+   }
+  },
+  {
+   "id": "demo-lead",
+   "name": "Melody \u00b7 Alps harmonics",
+   "file": "demo-lead.s16",
+   "sr": 48000,
+   "root": 48,
+   "loop": true,
+   "seconds": 2,
+   "recipe": "#v=area&c=7.66,45.98,11&b=esri&f=rgb&ap=40,0.3,1.5,1&sp=pad,48,sec,2,120,2,1,0.03,0.3,0.7,0.3,0.82,0.9,48000-24,0.1606&m=keys",
+   "tab": "area",
+   "from": "keys",
+   "meta": {
+    "title": "Rumbles of the Earth \u2013 The satellite image at 45.9800, 7.6600",
+    "center_lonlat": [
+     7.66,
+     45.98
+    ],
+    "zoom": 11,
+    "view_width_m": 21512,
+    "field": "rgb",
+    "field_name": "The satellite image",
+    "spectral_slope_beta": 2.076,
+    "data_source": "basemap: Imagery \u00a9 Esri, Maxar, Earthstar Geographics",
+    "sound": {
+     "type": "pad",
+     "root": "C3",
+     "base_pitch_hz": 40,
+     "compression": 0.3,
+     "whitening": 1.5
+    },
+    "link": "http://100.124.210.116:3041/#v=area&c=7.6600,45.9800,11.00&b=esri&f=rgb&ap=40,0.3,1.5,1&sp=pad,48,sec,2,120,2,1,0.03,0.3,0.7,0.3,0.82,0.9,48000-24,0.161&m=keys"
+   }
+  }
+ ],
+ "rows": [
+  {
+   "sid": "demo-kick",
+   "chords": [
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    []
+   ],
+   "melody": false,
+   "vol": 0.9,
+   "mute": false,
+   "pitch": -12,
+   "len": "ring",
+   "env": {
+    "a": 0.002,
+    "d": 0.3,
+    "s": 1,
+    "r": 0.05
+   },
+   "steps": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "sid": "demo-snare",
+   "chords": [
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    []
+   ],
+   "melody": false,
+   "vol": 1.0,
+   "mute": false,
+   "pitch": 0,
+   "len": "ring",
+   "env": {
+    "a": 0.001,
+    "d": 0.3,
+    "s": 1,
+    "r": 0.05
+   },
+   "steps": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "sid": "demo-hat",
+   "chords": [
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [
+     0
+    ],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [],
+    [
+     0
+    ],
+    [
+     0
+    ]
+   ],
+   "melody": false,
+   "vol": 0.55,
+   "mute": false,
+   "pitch": 0,
+   "len": "step",
+   "env": {
+    "a": 0.001,
+    "d": 0.05,
+    "s": 0.4,
+    "r": 0.03
+   },
+   "steps": [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "sid": "demo-bass",
+   "chords": [
+    [
+     0
+    ],
+    [],
+    [],
+    [
+     0
+    ],
+    [],
+    [],
+    [
+     -5
+    ],
+    [],
+    [
+     -2
+    ],
+    [],
+    [],
+    [
+     -2
+    ],
+    [],
+    [],
+    [
+     -5
+    ],
+    [],
+    [
+     -4
+    ],
+    [],
+    [],
+    [
+     -4
+    ],
+    [],
+    [],
+    [
+     3
+    ],
+    [],
+    [
+     -5
+    ],
+    [],
+    [],
+    [
+     -5
+    ],
+    [],
+    [],
+    [
+     -2
+    ],
+    []
+   ],
+   "melody": true,
+   "vol": 0.45,
+   "mute": false,
+   "pitch": -12,
+   "len": "cut",
+   "env": {
+    "a": 0.005,
+    "d": 0.25,
+    "s": 0.85,
+    "r": 0.08
+   },
+   "steps": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "sid": "demo-lead",
+   "chords": [
+    [
+     0,
+     3,
+     7
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     10
+    ],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     3
+    ],
+    [],
+    [
+     5
+    ],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     -4,
+     0,
+     3
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+     3
+    ],
+    [],
+    [
+     -2,
+     2,
+     5
+    ],
+    [],
+    [],
+    [],
+    [
+     7
+    ],
+    [],
+    [
+     10
+    ],
+    []
+   ],
+   "melody": true,
+   "vol": 0.85,
+   "mute": false,
+   "pitch": 0,
+   "len": "cut",
+   "env": {
+    "a": 0.03,
+    "d": 0.3,
+    "s": 0.6,
+    "r": 0.3
+   },
+   "steps": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0
+   ]
+  }
+ ]
+}

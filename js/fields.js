@@ -102,20 +102,46 @@ async function aefZone(zone) {
     t.trim().split('\n').filter(Boolean).map(l => { const p = l.split(','); return { name: p[0], zone, u: p.slice(5, 9).map(Number) }; }));
   return aefIndex[zone];
 }
-async function fieldAEF(g, progress) {
-  if (!GeoTIFF) {
-    progress('loading GeoTIFF reader…');
-    [GeoTIFF, proj4] = await Promise.all([
-      import('https://cdn.jsdelivr.net/npm/geotiff@3.0.5/+esm'),
-      import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm').then(m => m.default)]);
-  }
-  if (g.widthM > 250e3) throw new Error('zoom in further: AlphaEarth loads views up to ~250 km wide');
-  const N = AEF_N, K = +ui('aefbands').value, mpp = g.widthM / N;
-  const bands = Array.from({ length: K }, (_, k) => Math.floor(k * 64 / K)), C = K;
-  const { lon, lat } = gridLonLat(g, N);
-  // which UTM zone / COG holds each grid point?
-  const groups = new Map(), projs = {}, xs = new Float64Array(N * N), ys = new Float64Array(N * N);
-  for (let p = 0; p < N * N; p++) {
+// Every COG tile that has been read stays in memory (decoded, LRU, ~128 MB), together with the per-level headers.
+// A changed view, a zoom into a loaded area, or a line (Line tab) is then sampled from memory without new requests:
+// at the requested resolution if those tiles are loaded, otherwise from the finest loaded coarser overview (bilinear).
+const AEF_TILE_MAX = matchMedia('(pointer: coarse)').matches ? 700 : 2000;
+const aefTileCache = new Map(), aefMeta = new Map();
+const aefLevel = mpp => Math.max(0, Math.min(7, Math.round(Math.log2(mpp / 10))));
+function aefPut(k, v) { aefTileCache.delete(k); aefTileCache.set(k, v); while (aefTileCache.size > AEF_TILE_MAX) aefTileCache.delete(aefTileCache.keys().next().value); }
+async function aefLibs(progress) {
+  if (GeoTIFF) return;
+  progress('loading GeoTIFF reader…');
+  [GeoTIFF, proj4] = await Promise.all([
+    import('https://cdn.jsdelivr.net/npm/geotiff@3.0.5/+esm'),
+    import('https://cdn.jsdelivr.net/npm/proj4@2.23.0/+esm').then(m => m.default)]);
+}
+async function aefLevelMeta(url, level) {
+  const key = url + '|' + level; if (aefMeta.has(key)) return aefMeta.get(key);
+  if (!aefTiffs[url]) aefTiffs[url] = GeoTIFF.fromUrl(url, { blockSize: 65536, cacheSize: 400 });
+  const tiff = await aefTiffs[url];
+  const full = await tiff.getImage(0), lv = Math.min(level, (await tiff.getImageCount()) - 1), im = await tiff.getImage(lv);
+  // geotiff.js parses the header (block-cached); the tiles themselves we fetch as separate parallel
+  // range requests, because its block cache merges distant tiles into one huge request
+  const fd = im.fileDirectory, tag = k => fd.loadValue(k).catch(() => undefined);
+  const [offs, cnts, comp, tw, th, pc, bps, pred] = await Promise.all(
+    ['TileOffsets', 'TileByteCounts', 'Compression', 'TileWidth', 'TileLength', 'PlanarConfiguration', 'BitsPerSample', 'Predictor'].map(tag));
+  // AEF COGs are band-separate (PlanarConfiguration 2): every band has its own tile grid
+  if (pc !== 2) throw new Error('unexpected COG layout (expected band-separate tiles)');
+  const decoder = await GeoTIFF.getDecoder(comp, { tileWidth: tw, tileHeight: th, planarConfiguration: pc || 1, bitsPerSample: bps, predictor: pred || 1 });
+  const W = im.getWidth(), H = im.getHeight(), across = Math.ceil(W / tw);
+  const m = { url, level: lv, offs, cnts, decoder, tw, th, W, H, across, perBand: across * Math.ceil(H / th), oy: full.getOrigin()[1] };
+  aefMeta.set(key, m); return m;
+}
+// Sample AlphaEarth at arbitrary points. lon/lat: arrays of M points; targetMpp: wanted ground resolution (m);
+// K: number of bands. cacheOnly: use only tiles in memory (returns null if they do not cover the points).
+async function aefSample(lon, lat, targetMpp, K, progress = () => {}, cacheOnly = false) {
+  if (cacheOnly && !proj4) return null;
+  if (!cacheOnly) await aefLibs(progress);
+  const M = lon.length, bands = Array.from({ length: K }, (_, k) => Math.floor(k * 64 / K)), C = K;
+  // which UTM zone / COG holds each point?
+  const groups = new Map(), projs = {}, xs = new Float64Array(M), ys = new Float64Array(M);
+  for (let p = 0; p < M; p++) {
     const zn = Math.min(60, Math.floor((lon[p] + 180) / 6) + 1), zone = zn + (lat[p] >= 0 ? 'N' : 'S');
     if (!projs[zone]) projs[zone] = proj4('EPSG:4326', `+proj=utm +zone=${zn} ${lat[p] < 0 ? '+south ' : ''}+datum=WGS84 +units=m +no_defs`);
     const [x, y] = projs[zone].forward([lon[p], lat[p]]);
@@ -133,56 +159,77 @@ async function fieldAEF(g, progress) {
       byFile.get(t).push(p);
     }
   }
-  if (byFile.size === 0) throw new Error('no AlphaEarth coverage here (ocean?)');
-  if (byFile.size > 6) throw new Error(`view spans ${byFile.size} COG files — zoom in a bit`);
-  const level = Math.max(0, Math.min(7, Math.round(Math.log2(mpp / 10))));
-  const data = new Float32Array(N * N * C), valid = new Uint8Array(N * N);
-  let done = 0;
-  progress(`reading ${byFile.size} COG${byFile.size > 1 ? 's' : ''} at ${10 * 2 ** level} m…`);
-  await Promise.all([...byFile].map(async ([t, pts]) => {
-    const url = AEF_BASE + t.zone + '/' + t.name + '.tiff';
-    if (!aefTiffs[url]) aefTiffs[url] = GeoTIFF.fromUrl(url, { blockSize: 65536, cacheSize: 400 });
-    const tiff = await aefTiffs[url];
-    const full = await tiff.getImage(0), im = await tiff.getImage(Math.min(level, (await tiff.getImageCount()) - 1));
-    // geotiff.js parses the header (block-cached); the tiles themselves we fetch as separate parallel
-    // range requests, because its block cache merges distant tiles into one huge request
-    const fd = im.fileDirectory;
-    const tag = k => fd.loadValue(k).catch(() => undefined);
-    const [offs, cnts, comp, tw, th, pc, bps, pred] = await Promise.all(
-      ['TileOffsets', 'TileByteCounts', 'Compression', 'TileWidth', 'TileLength', 'PlanarConfiguration', 'BitsPerSample', 'Predictor'].map(tag));
-    const decoder = await GeoTIFF.getDecoder(comp, { tileWidth: tw, tileHeight: th, planarConfiguration: pc || 1, bitsPerSample: bps, predictor: pred || 1 });
-    const [uw, us, ue, un] = t.u, res = (ue - uw) / im.getWidth();
-    // these COGs are stored bottom-up (origin at the south edge); detect it rather than assume
-    const oy = full.getOrigin()[1], bottomUp = Math.abs(oy - us) < Math.abs(oy - un);
-    const col = p => Math.min(im.getWidth() - 1, Math.max(0, Math.floor((xs[p] - uw) / res)));
-    const row = p => Math.min(im.getHeight() - 1, Math.max(0, Math.floor(bottomUp ? (ys[p] - us) / res : (un - ys[p]) / res)));
-    // AEF COGs are band-separate (PlanarConfiguration 2): every band has its own tile grid
-    const across = Math.ceil(im.getWidth() / tw), perBand = across * Math.ceil(im.getHeight() / th);
-    if (pc !== 2) throw new Error('unexpected COG layout (expected band-separate tiles)');
+  if (byFile.size === 0) { if (cacheOnly) return null; throw new Error('no AlphaEarth coverage here (ocean?)'); }
+  if (byFile.size > 6) { if (cacheOnly) return null; throw new Error(`this spans ${byFile.size} COG files — zoom in a bit`); }
+  const want = aefLevel(targetMpp);
+  // per file: pixel geometry at a level, and the tile indices the points need (incl. bilinear neighbours)
+  const plan = (t, m, pts) => {
+    const [uw, us, ue, un] = t.u, res = (ue - uw) / m.W, bottomUp = Math.abs(m.oy - us) < Math.abs(m.oy - un);
+    const fc = p => (xs[p] - uw) / res - 0.5, fr = p => (bottomUp ? (ys[p] - us) : (un - ys[p])) / res - 0.5;   // pixel centres
+    const cl = (v, n) => Math.min(n - 1, Math.max(0, v));
     const spatial = new Set();
-    for (const p of pts) spatial.add(Math.floor(row(p) / th) * across + Math.floor(col(p) / tw));
-    const need = [];
-    for (const sIdx of spatial) for (const b of bands) need.push(b * perBand + sIdx);
-    const tiles = {};
-    await Promise.all(need.map(async i => {
-      const o = Number(offs[i]), n = Number(cnts[i]);
+    for (const p of pts) { const c0 = Math.floor(fc(p)), r0 = Math.floor(fr(p));
+      for (const r of [r0, r0 + 1]) for (const c of [c0, c0 + 1]) spatial.add(Math.floor(cl(r, m.H) / m.th) * m.across + Math.floor(cl(c, m.W) / m.tw)); }
+    const need = []; for (const sIdx of spatial) for (const b of bands) need.push(b * m.perBand + sIdx);
+    return { fc, fr, cl, need };
+  };
+  // choose the level: the wanted one (loading if needed), or from memory the finest level that covers everything
+  const chosen = new Map();
+  for (const [t, pts] of byFile) {
+    const url = AEF_BASE + t.zone + '/' + t.name + '.tiff';
+    if (!cacheOnly) { const m = await aefLevelMeta(url, want); chosen.set(t, { url, m, pl: plan(t, m, pts) }); continue; }
+    let hit = null;
+    for (let lv = want; lv <= 7 && !hit; lv++) {
+      const m = aefMeta.get(url + '|' + lv); if (!m) continue;
+      const pl = plan(t, m, pts);
+      if (pl.need.every(i => !Number(m.cnts[i]) || aefTileCache.has(url + '|' + m.level + '|' + i))) hit = { url, m, pl };
+    }
+    if (!hit) return null;
+    chosen.set(t, hit);
+  }
+  const data = new Float32Array(M * C), valid = new Uint8Array(M);
+  let done = 0, levelUsed = 0;
+  if (!cacheOnly) progress(`reading ${byFile.size} COG${byFile.size > 1 ? 's' : ''} at ${10 * 2 ** want} m…`);
+  await Promise.all([...byFile].map(async ([t, pts]) => {
+    const { url, m, pl } = chosen.get(t), tkey = i => url + '|' + m.level + '|' + i;
+    levelUsed = Math.max(levelUsed, m.level);
+    await Promise.all(pl.need.map(async i => {
+      if (aefTileCache.has(tkey(i))) { aefPut(tkey(i), aefTileCache.get(tkey(i))); return; }
+      const o = Number(m.offs[i]), n = Number(m.cnts[i]);
       if (!n) return;
       const r = await fetch(url, { headers: { Range: `bytes=${o}-${o + n - 1}` } });
       if (!r.ok) throw new Error(`COG tile request failed (${r.status})`);
-      tiles[i] = new Int8Array(await decoder.decode(await r.arrayBuffer()));
+      aefPut(tkey(i), new Int8Array(await m.decoder.decode(await r.arrayBuffer())));
     }));
+    const px = (r, c, b) => {               // raw int8 at pixel (r, c) of band b, or null for nodata / missing
+      r = pl.cl(r, m.H); c = pl.cl(c, m.W);
+      const tile = aefTileCache.get(tkey(b * m.perBand + Math.floor(r / m.th) * m.across + Math.floor(c / m.tw)));
+      if (!tile) return null; const v = tile[(r % m.th) * m.tw + (c % m.tw)]; return v === -128 ? null : v;
+    };
     for (const p of pts) {
-      const rr = row(p), cc = col(p), sIdx = Math.floor(rr / th) * across + Math.floor(cc / tw);
-      const o = (rr % th) * tw + (cc % tw);
-      const t0 = tiles[bands[0] * perBand + sIdx];
-      if (!t0 || t0[o] === -128) continue;        // nodata
+      const x = pl.fc(p), y = pl.fr(p), c0 = Math.floor(x), r0 = Math.floor(y), ax = x - c0, ay = y - r0;
+      if (px(Math.round(y), Math.round(x), bands[0]) == null) continue;          // nodata
       valid[p] = 1;
-      bands.forEach((b, c) => { const tile = tiles[b * perBand + sIdx]; data[p * C + c] = tile ? deq[tile[o] + 128] : 0; });
+      bands.forEach((b, ch) => {
+        let s = 0, w = 0;
+        for (const [dr, dc, wt] of [[0, 0, (1 - ay) * (1 - ax)], [0, 1, (1 - ay) * ax], [1, 0, ay * (1 - ax)], [1, 1, ay * ax]]) {
+          const v = px(r0 + dr, c0 + dc, b); if (v != null && wt > 0) { s += wt * deq[v + 128]; w += wt; } }
+        data[p * C + ch] = w ? s / w : 0;
+      });
     }
-    progress(`read ${++done}/${byFile.size} COGs`);
+    if (!cacheOnly) progress(`read ${++done}/${byFile.size} COGs`);
   }));
-  return { N, C, data, valid, scale: 1, mpp, corners: g.corners, overlay: pcaOverlay(data, valid, N, C),
-           info: `${K} of 64 bands, ${byFile.size} COG${byFile.size > 1 ? 's' : ''}, ${10 * 2 ** level} m overview` };
+  return { data, valid, C, files: byFile.size, level: levelUsed, mppUsed: 10 * 2 ** levelUsed, want, cached: cacheOnly };
+}
+async function fieldAEF(g, progress, cacheOnly = false) {
+  if (!cacheOnly && g.widthM > 250e3) throw new Error('zoom in further: AlphaEarth loads views up to ~250 km wide');
+  const N = AEF_N, K = +ui('aefbands').value, mpp = g.widthM / N;
+  const { lon, lat } = gridLonLat(g, N);
+  const r = await aefSample(lon, lat, mpp, K, progress, cacheOnly);
+  if (!r) return null;
+  const coarse = r.level > r.want;
+  return { N, C: r.C, data: r.data, valid: r.valid, scale: 1, mpp, corners: g.corners, overlay: pcaOverlay(r.data, r.valid, N, r.C), coarse,
+           info: `${K} of 64 bands, ${r.files} COG${r.files > 1 ? 's' : ''}, ${r.mppUsed} m overview` + (cacheOnly ? ', from memory' : '') };
 }
 // ---------------------------------------------------------------- field: SatCLIP location encoder, run in the browser
 // SatCLIP (Klemmer et al. 2023, ResNet50-L40): spherical harmonics up to degree 40 (1600 features) → SIREN 512 → 512 → 256.

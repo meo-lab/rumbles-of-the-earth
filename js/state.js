@@ -1,7 +1,7 @@
 // ================================================================ permalinks
 // Everything needed to recreate a sound lives in the URL hash, e.g.
 //   #v=area&c=7.0982,50.7339,12&f=lc&b=esri
-//   #v=line&la=102.2,39.8&lb=102.6,39.8&ls=elev&lm=loop&ln=21&ld=3&sp=<sampler settings>&m=studio
+//   #v=line&la=102.2,39.8&lb=102.6,39.8&ls=elev&lm=loop&ln=12&ld=3&sp=<sampler settings>&m=keys
 // Old links of the form #line still work.
 
 function readState() {
@@ -23,15 +23,16 @@ function writeState() {
   q.set('b', ui('source').value);
   if (tab === 'area') {
     q.set('f', mode);
-    if (uiMode === 'studio') q.set('ap', ['base', 'comp', 'alpha'].map(id => ui(id).value).join(',') + ',' + (ui('varloud').checked ? 1 : 0));
+    if (uiMode === 'keys') q.set('ap', ['base', 'comp', 'alpha'].map(id => ui(id).value).join(',') + ',' + (ui('varloud').checked ? 1 : 0));
   } else if (window.lineGet) {
     const l = window.lineGet();
     if (l.preset !== 'custom' && l.preset !== '') q.set('lp', l.preset);
     if (l.a && l.b) { q.set('la', l.a.map(v => (+v).toFixed(5)).join(',')); q.set('lb', l.b.map(v => (+v).toFixed(5)).join(',')); }
     q.set('ls', l.sig);
-    if (uiMode === 'studio') { q.set('lm', l.mode); q.set('ln', l.note); q.set('ld', l.dur); }
+    if (uiMode === 'keys') { q.set('lm', l.mode); q.set('ln', l.note); q.set('ld', l.dur); }
   }
-  if (uiMode === 'studio') { q.set('sp', window.samplerGet()); q.set('m', 'studio'); }
+  if (uiMode === 'keys') { q.set('sp', window.samplerGet()); q.set('m', 'keys'); }
+  if (uiMode === 'beat') q.set('m', 'beat');
   history.replaceState(null, '', '#' + q.toString().replace(/%2C/g, ','));
 }
 let saveTimer = null, stateReady = false;
@@ -42,7 +43,8 @@ window.saveState = (now = false) => {
 };
 
 function applyState(st) {
-  if (st.m === 'studio') setUIMode('studio', false);
+  if (st.m === 'keys' || st.m === 'studio') setUIMode('keys', false);   // 'studio' = old name of Keys
+  else if (st.m === 'beat') setUIMode('beat', false);
   if (st.sp) window.samplerSet(st.sp);
   else if (st.ld) { ui('smp-sec').value = st.ld; ui('smp-sec').dispatchEvent(new Event('input')); }   // older links: Line length
   const c = nums(st.c);

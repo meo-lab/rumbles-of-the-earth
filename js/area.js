@@ -11,7 +11,7 @@ const LIVE = { lc: fieldLC, lst: fieldLST, satclip: fieldSatCLIP };
 const ATTR = {
   lc: 'Land cover: Esri | Impact Observatory | Microsoft, Sentinel-2 10 m Land Use/Land Cover 2024.',
   lst: 'Temperature: NASA GIBS, MODIS Terra monthly daytime land surface temperature, averaged over 2024 (≈5.6 km).',
-  satclip: 'SatCLIP location encoder (Klemmer et al. 2023, Microsoft, MIT licence), ResNet50-L40 weights, evaluated in your browser.',
+  satclip: 'SatCLIP location encoder (Klemmer et al. 2023, Microsoft, <a href="data/satclip/LICENSE.txt" target="_blank" style="color:inherit">MIT licence</a>), ResNet50-L40 weights, evaluated in your browser.',
   aef: 'The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind (CC-BY 4.0), via Source Cooperative.',
 };
 function setStatus(msg, err = false) { ui('fstatus').textContent = msg; ui('fstatus').classList.toggle('err', err); }
@@ -70,9 +70,14 @@ async function refresh(trigger) {
     } catch (e) { if (seq === fieldSeq) setStatus(e.message, true); }
     return;
   }
-  if (mode === 'aef' && field && (trigger === 'moveend') && !aefStale) {
-    aefStale = true;
-    setStatus('View changed. The sound still comes from the loaded area (overlay); press Load to fetch this view.');
+  if (mode === 'aef' && trigger === 'moveend') {
+    // the new view from AlphaEarth tiles already in memory (zooming into a loaded area needs no new download)
+    const seq = ++fieldSeq;
+    let f = null; try { f = await fieldAEF(roi(), () => {}, true); } catch (e) { f = null; }
+    if (seq !== fieldSeq) return;
+    if (f) { field = f; aefStale = !!f.coarse; showOverlay(f); compute();
+      setStatus(f.coarse ? `From loaded data (${f.info}). Press Load for full detail of this view.` : `From loaded data: ${f.info}.`); }
+    else if (field && !aefStale) { aefStale = true; setStatus('This view is outside the loaded area. The sound still comes from there; press Load to fetch this view.'); }
   }
 }
 ui('loadaef').onclick = async () => {

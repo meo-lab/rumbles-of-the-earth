@@ -7,8 +7,8 @@ const SMP = {
   cutoffHz: () => { const v = +ui('smp-cut').value; return v >= 0.999 ? null : 20 * Math.pow(1000, v); },
 };
 
-// root note menu (C1…C6), default A2
-for (let m = 24; m <= 84; m++) ui('smp-root').insertAdjacentHTML('beforeend', `<option value="${m}" ${m === 45 ? 'selected' : ''}>${midiName(m)}</option>`);
+// root note menu (C1…C6), default C2
+for (let m = 24; m <= 84; m++) ui('smp-root').insertAdjacentHTML('beforeend', `<option value="${m}" ${m === 36 ? 'selected' : ''}>${midiName(m)}</option>`);
 
 // ---------------------------------------------------------------- length (seconds or bars at a tempo)
 window.sampleSeconds = () => {
@@ -126,7 +126,7 @@ function wavFile(s, bits) {
   smpl.setUint32(8, Math.round(1e9 / s.sr), true); smpl.setUint32(12, s.root, true); smpl.setUint32(28, s.loop ? 1 : 0, true);
   if (s.loop) { smpl.setUint32(36 + 8, 0, true); smpl.setUint32(36 + 12, s.n - 1, true); }
   // acid: root note, beats and tempo (Ableton, FL Studio and others read it)
-  const bpm = SMP.seg('smp-lenmode') === 'bars' ? (+ui('smp-bpm').value || 120) : 120;
+  const bpm = s.bpm || (SMP.seg('smp-lenmode') === 'bars' ? (+ui('smp-bpm').value || 120) : 120);
   const acid = new DataView(new ArrayBuffer(24));
   acid.setUint32(0, (s.loop ? 0 : 0x01) | 0x02, true); acid.setUint16(4, s.root, true); acid.setUint16(6, 0x8000, true);
   acid.setUint32(12, Math.max(1, Math.round(s.seconds * bpm / 60)), true); acid.setUint16(16, 4, true); acid.setUint16(18, 4, true);
@@ -163,19 +163,48 @@ async function exportSample(btn) {
 ['wav', 'ln-wav', 'smp-export'].forEach(id => ui(id).onclick = () => exportSample(ui(id)));
 
 // ---------------------------------------------------------------- keyboard: play the sample across pitches
-const KEYMAP = 'awsedftgyhujk';                 // C … C' relative to the root, piano layout on the home row
+// "Musical typing" as in Ableton / Logic / GarageBand: physical key positions (layout-independent, so QWERTZ and AZERTY
+// work too), white keys on the home row A S D F G H J K L ;  black keys above on W E · T Y U · O P. Fixed to C … E′
+// (not to the root), so the piano layout holds for any root note; the sample's root is marked on the on-screen keys.
+const KEYMAP = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ', 'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon'];
+const KEYCAP = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K', 'O', 'L', 'P', ';'];
+const keySemi = code => { const i = KEYMAP.indexOf(code); return i < 0 ? null : i - rootMidi() % 12; };   // semitones from the root
 const voices = new Map();
 let kbdSample = null, kbdDirty = true, kbdRendering = null;
-function kbdInvalidate() { kbdDirty = true; }
+// The sample is re-rendered whenever its source changes (map moved, new line or peak, sound settings). Notes that are
+// held down follow along: keep a key pressed and pan the map, and the held notes cross-fade to the new place.
+// Throttled, not debounced: while a slider is dragged (events every ~16 ms) held notes update every render (~60 ms gap),
+// instead of waiting until the slider stops.
+let kbdGen = 0, liveTimer = null, liveBusy = false;
+function liveKick(delay = 60) { if (voices.size && !liveTimer && !liveBusy) liveTimer = setTimeout(() => { liveTimer = null; liveSwap(); }, delay); }
+function kbdInvalidate() { kbdDirty = true; kbdGen++; liveKick(); }
+window.kbdInvalidate = kbdInvalidate;
 async function kbdBuffer() {
   if (!kbdDirty && kbdSample) return kbdSample;
   if (!kbdRendering) kbdRendering = (async () => {
-    const ctx = Engine.ctx, s = await renderSample({ sr: ctx.sampleRate, seconds: Math.min(window.sampleSeconds(), 6), loop: true });
+    const gen = kbdGen, ctx = Engine.ctx, s = await renderSample({ sr: ctx.sampleRate, seconds: Math.min(window.sampleSeconds(), 3), loop: true });
     const buf = ctx.createBuffer(1, s.n, s.sr); buf.copyToChannel(s.x, 0);
-    kbdSample = { buf, root: s.root }; kbdDirty = false;
+    kbdSample = { buf, root: s.root }; kbdDirty = gen !== kbdGen;          // changed again while rendering → stay dirty
   })().finally(() => { kbdRendering = null; });
   await kbdRendering;
   return kbdSample;
+}
+async function liveSwap() {
+  if (!voices.size || liveBusy) return;
+  liveBusy = true;
+  let smp; try { smp = await kbdBuffer(); } catch (e) { liveBusy = false; return; } finally { liveBusy = false; }
+  const ctx = Engine.ctx, t = ctx.currentTime, X = 0.15, level = 0.5 * +ui('smp-s').value;
+  for (const [semi, v] of voices) {
+    if (!v || v.buf === smp.buf) continue;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = smp.buf; src.loop = true; src.playbackRate.value = 2 ** (semi / 12);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + X);
+    src.connect(g).connect(Engine.master); src.start(t, Math.random() * smp.buf.duration);
+    v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + X);
+    v.src.stop(t + X + 0.05);
+    voices.set(semi, { src, g, buf: smp.buf });
+  }
+  if (kbdDirty) liveKick(0);                                       // changed again while rendering → next render right away
 }
 function stopVoices() { for (const k of [...voices.keys()]) noteOff(k, true); }
 async function noteOn(semi) {
@@ -191,7 +220,7 @@ async function noteOn(semi) {
   const A = Math.max(0.005, +ui('smp-a').value), D = +ui('smp-d').value, S = +ui('smp-s').value;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + A); g.gain.linearRampToValueAtTime(0.5 * S, t + A + D);
   src.connect(g).connect(Engine.master); src.start(t, Math.random() * smp.buf.duration);
-  voices.set(semi, { src, g });
+  voices.set(semi, { src, g, buf: smp.buf });
   keyEl(semi)?.classList.add('on');
 }
 function noteOff(semi, now = false) {
@@ -203,20 +232,23 @@ function noteOff(semi, now = false) {
   v.src.stop(t + R + 0.05);
   if (!voices.size) Engine.release('keys');
 }
-// on-screen keyboard: one octave from the root (13 keys); finger-friendly, multi-touch
+// on-screen keyboard: C … E′ around the root (17 keys, same as the computer keys); finger-friendly, multi-touch
 const BLACK = new Set([1, 3, 6, 8, 10]);
 function rootMidi() { return window.RUMBLE_TAB === 'line' ? 24 + +ui('ln-note').value : +ui('smp-root').value; }
 function keyEl(semi) { return ui('kbd').querySelector(`[data-semi="${semi}"]`); }
 function buildKeyboard() {
-  const kb = ui('kbd'), root = rootMidi();
+  ui('oct-label').innerHTML = `root <b>${midiName(rootMidi())}</b>`;
+  const kb = ui('kbd'), root = rootMidi(), c = root - root % 12;     // c = the C at or below the root
   kb.innerHTML = '';
   const whites = [];
-  for (let s = 0; s <= 12; s++) if (!BLACK.has((root + s) % 12)) whites.push(s);
-  const ww = 100 / whites.length;
-  whites.forEach(s => kb.insertAdjacentHTML('beforeend', `<div class="w${s % 12 === 0 ? ' root' : ''}" data-semi="${s}">${midiName(root + s)}</div>`));
-  for (let s = 0; s <= 12; s++) if (BLACK.has((root + s) % 12)) {
-    const left = whites.filter(w => w < s).length * ww - ww * 0.3;
-    kb.insertAdjacentHTML('beforeend', `<div class="b" data-semi="${s}" style="left:${left}%;width:${ww * 0.6}%"></div>`);
+  for (let i = 0; i < KEYMAP.length; i++) if (!BLACK.has(i % 12)) whites.push(i);
+  const ww = 100 / whites.length, semi = i => c + i - root;
+  whites.forEach(i => kb.insertAdjacentHTML('beforeend', `<div class="w${semi(i) === 0 ? ' root' : ''}" data-semi="${semi(i)}"` +
+    ` title="${midiName(c + i)} · key ${KEYCAP[i]}">${midiName(c + i)}<small>${KEYCAP[i]}</small></div>`));
+  for (let i = 0; i < KEYMAP.length; i++) if (BLACK.has(i % 12)) {
+    const left = whites.filter(w => w < i).length * ww - ww * 0.3;
+    kb.insertAdjacentHTML('beforeend', `<div class="b${semi(i) === 0 ? ' root' : ''}" data-semi="${semi(i)}" title="${midiName(c + i)} · key ${KEYCAP[i]}"` +
+      ` style="left:${left}%;width:${ww * 0.6}%"><small>${KEYCAP[i]}</small></div>`);
   }
 }
 const held = new Map();                          // pointerId → semi
@@ -229,11 +261,11 @@ const release = e => { const s = held.get(e.pointerId); if (s != null) { held.de
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => ui('kbd').addEventListener(ev, release));
 addEventListener('keydown', e => {
   const ae = document.activeElement;           // typing into a text/number field or a menu must not play notes
-  if (uiMode !== 'studio' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ae?.tagName === 'SELECT' || ae?.tagName === 'TEXTAREA'
+  if (uiMode !== 'keys' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || ae?.tagName === 'SELECT' || ae?.tagName === 'TEXTAREA'
       || (ae?.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes(ae.type))) return;
-  const s = KEYMAP.indexOf(e.key.toLowerCase()); if (s >= 0) { e.preventDefault(); noteOn(s); }
+  const s = keySemi(e.code); if (s != null) { e.preventDefault(); noteOn(s); }
 });
-addEventListener('keyup', e => { const s = KEYMAP.indexOf(e.key.toLowerCase()); if (s >= 0) noteOff(s); });
+addEventListener('keyup', e => { const s = keySemi(e.code); if (s != null) noteOff(s); });
 addEventListener('blur', stopVoices);
 
 // ---------------------------------------------------------------- wiring
@@ -241,7 +273,11 @@ function segClick(id, after) {
   ui(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
     for (const x of ui(id).children) x.classList.toggle('on', x === b); after?.(); };
 }
-segClick('smp-type', () => { kbdInvalidate(); if (last) updateSound(last); window.saveState?.(); });
+const padUI = () => { const off = SMP.seg('smp-type') !== 'pad'; ui('bwrow').hidden = off; ui('pmrow').hidden = off; };
+segClick('smp-type', () => { padUI(); kbdInvalidate(); if (last) { updateSound(last); drawPSD(last); drawPSD2D(last); } window.saveState?.(); });
+{ const el = ui('smp-bw'), show = () => { ui('smp-bw_v').textContent = '±' + Math.round(padCents()) + ' ct'; };
+  show(); el.addEventListener('input', () => { show(); kbdInvalidate(); redrawSpectraSoon(); });
+  el.addEventListener('change', () => { if (last) updateSound(last); window.saveState?.(); }); }
 segClick('smp-lenmode', () => {
   const bars = SMP.seg('smp-lenmode') === 'bars';
   ui('smp-secrow').hidden = bars; ui('smp-barsrow').hidden = !bars; lengthInfo(); kbdInvalidate(); window.saveState?.();
@@ -256,6 +292,26 @@ for (const id of ['smp-sec', 'smp-a', 'smp-d', 'smp-s', 'smp-r', 'smp-cut', 'smp
 }
 for (const id of ['smp-bpm', 'smp-bars', 'smp-loop', 'smp-fmt']) ui(id).addEventListener('change', () => { lengthInfo(); kbdInvalidate(); window.saveState?.(); });
 ui('smp-root').addEventListener('change', () => { buildKeyboard(); kbdInvalidate(); if (last) updateSound(last); window.saveState?.(); });
+// octave arrows: shift the keyboard and the root note (Area sampler and Line note together) by ±12 semitones
+function setRoot(midi) {
+  midi = Math.max(24, Math.min(84, midi));
+  ui('smp-root').value = midi;
+  ui('ln-note').value = midi - 24; ui('ln-note').dispatchEvent(new Event('change'));
+  ui('oct-label').innerHTML = `root <b>${midiName(midi)}</b>`;
+  buildKeyboard(); kbdInvalidate(); if (last) { updateSound(last); drawPSD(last); drawPSD2D(last); } window.saveState?.();
+}
+function shiftOctave(d) { stopVoices(); setRoot(rootMidi() + 12 * d); }
+ui('oct-down').onclick = () => shiftOctave(-1);
+ui('oct-up').onclick = () => shiftOctave(1);
+// ← / → shift the octave (same on every keyboard layout). Capture phase, so the map does not also pan; ↑ / ↓ still pan.
+// Not while a slider has focus, where the arrows move the slider.
+addEventListener('keydown', e => {
+  if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return;
+  const ae = document.activeElement;
+  if (uiMode !== 'keys' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || ['SELECT', 'TEXTAREA', 'INPUT'].includes(ae?.tagName)) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!e.repeat) shiftOctave(e.code === 'ArrowLeft' ? -1 : 1);
+}, true);
 ui('ln-note').addEventListener('change', () => { buildKeyboard(); kbdInvalidate(); });
 ui('tabs').addEventListener('click', () => setTimeout(() => { buildKeyboard(); kbdInvalidate(); }, 0));
 for (const id of ['base', 'comp', 'alpha']) ui(id).addEventListener('input', kbdInvalidate);
@@ -266,7 +322,7 @@ buildKeyboard(); lengthInfo();
 // state for permalinks
 window.samplerGet = () => [SMP.seg('smp-type'), ui('smp-root').value, SMP.seg('smp-lenmode'), ui('smp-sec').value, ui('smp-bpm').value,
   ui('smp-bars').value, ui('smp-loop').checked ? 1 : 0, ui('smp-a').value, ui('smp-d').value, ui('smp-s').value, ui('smp-r').value,
-  ui('smp-cut').value, ui('smp-q').value, ui('smp-fmt').value.replace('/', '-')].join(',');
+  ui('smp-cut').value, ui('smp-q').value, ui('smp-fmt').value.replace('/', '-'), ui('smp-bw').value].join(',');
 window.samplerSet = str => {
   const p = str.split(','); if (p.length < 14) return;
   const setSeg = (id, v) => { for (const x of ui(id).children) x.classList.toggle('on', x.dataset.v === v); };
@@ -275,6 +331,21 @@ window.samplerSet = str => {
   ui('smp-loop').checked = p[6] === '1';
   ['smp-a', 'smp-d', 'smp-s', 'smp-r', 'smp-cut', 'smp-q'].forEach((id, i) => { ui(id).value = p[7 + i]; ui(id).dispatchEvent(new Event('input')); });
   ui('smp-fmt').value = p[13].replace('-', '/');
+  if (p[14] != null) { ui('smp-bw').value = p[14]; ui('smp-bw').dispatchEvent(new Event('input')); }
+  padUI();
   const bars = p[2] === 'bars'; ui('smp-secrow').hidden = bars; ui('smp-barsrow').hidden = !bars;
   lengthInfo(); buildKeyboard(); kbdInvalidate();
 };
+
+// ---------------------------------------------------------------- space bar: the one shortcut for everything
+// Explore: Listen / Stop in the current tab. Studio: start / stop the root note (keep it running and pan the map).
+const typing = ae => ['SELECT', 'TEXTAREA'].includes(ae?.tagName) || (ae?.tagName === 'INPUT' && !['range', 'checkbox', 'button'].includes(ae.type));
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || typing(document.activeElement)) return;
+  e.preventDefault(); if (e.repeat) return;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();   // so a focused button is not clicked too
+  if (uiMode === 'beat') window.beatToggle?.();
+  else if (uiMode === 'keys') { if (voices.has(0)) noteOff(0); else noteOn(0); }
+  else ui(window.RUMBLE_TAB === 'line' ? 'ln-play' : 'play').click();
+});
+addEventListener('keyup', e => { if (e.code === 'Space' && !typing(document.activeElement)) e.preventDefault(); });

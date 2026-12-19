@@ -1,14 +1,21 @@
 // ================================================================ Explore / Studio modes, plain-language layer
-// Explore (default) is for everyone: big play button, places, a one-sentence explanation and a
-// "sound fingerprint". Studio reveals the analysis and sound-design controls (elements with class "studio").
+// Explore (default) is for everyone: big play button, places and the power spectrum. Studio replaces the play button
+// with the keyboard and reveals the analysis and sound-design controls (elements with class "keys"); Studio is the beat grid (js/beat.js, class "beat").
 
 const UIMODE_KEY = 'rumbles-ui-mode';
 let uiMode = 'explore';
 function setUIMode(m, save = true) {
-  uiMode = m === 'studio' ? 'studio' : 'explore';
-  document.body.classList.toggle('studio-mode', uiMode === 'studio');
+  if (m === 'studio') m = 'keys';                                   // old name of Keys (saved choices, links)
+  uiMode = ['keys', 'beat'].includes(m) ? m : 'explore';
+  for (const k of ['explore', 'keys', 'beat']) document.body.classList.toggle(k + '-mode', uiMode === k);
   for (const b of ui('modes').children) b.classList.toggle('on', b.dataset.mode === uiMode);
+  // Studio hides the Listen buttons (the keyboard takes their place), so stop anything they started
+  if (uiMode !== 'explore') { Engine.claim('mode-switch', null); Engine.release('mode-switch'); }
   if (save) { try { localStorage.setItem(UIMODE_KEY, uiMode); } catch (e) {} }
+  // one volume slider and one power spectrum, placed where each mode needs them (no duplicates)
+  ui(uiMode === 'keys' ? 'vol-keys' : 'vol-explore').appendChild(ui('volrow'));
+  ui(uiMode === 'keys' ? 'psd-keys' : 'psd-explore').appendChild(ui('psdblock'));
+  ui(uiMode === 'keys' ? 'lnmode-keys' : 'lnmode-explore').appendChild(ui('ln-mode'));
   // canvases inside previously hidden sections need a redraw at their real size
   if (last) { drawPSD(last); drawPSD2D(last); drawFingerprint(last); }
   if (window.RUMBLE_TAB === 'line') dispatchEvent(new Event('resize'));
@@ -59,10 +66,10 @@ function explainArea(res) {
 }
 
 // ---------------------------------------------------------------- sound fingerprint: what you hear, as bars
-function clearFingerprint() { const cv = ui('fp'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+function clearFingerprint() { const cv = ui('fp'); if (!cv) return; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
 function drawFingerprint(res) {
-  const cv = ui('fp'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
-  if (!cv.offsetParent) return;                      // hidden (Studio mode)
+  const cv = ui('fp'); if (!cv || !cv.offsetParent) return;           // replaced by the power spectrum; kept for reuse
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height;                      // hidden (Studio mode)
   g.clearRect(0, 0, W, H);
   const { P, R } = res, alpha = +ui('alpha').value, bars = 28, gap = 4, bw = (W - gap * (bars - 1)) / bars;
   const vals = [];
@@ -105,7 +112,7 @@ document.querySelectorAll('.sharebtn').forEach(b => b.onclick = shareLink);
 const COARSE = matchMedia('(pointer: coarse)').matches;
 if (COARSE) {
   // Studio sections start collapsed on phones, and AlphaEarth loads fewer bands (~3 MB instead of ~6 MB)
-  document.querySelectorAll('details.studio').forEach(d => d.open = false);
+  document.querySelectorAll('details.keys').forEach(d => d.open = false);
   ui('aefbands').value = '4';
 }
 // MapLibre opens the compact attribution on load; on small screens it covers the map, so fold it

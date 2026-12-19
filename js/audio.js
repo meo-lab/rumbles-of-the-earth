@@ -16,12 +16,15 @@ const midiName = m => NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
 // Area sound settings live in the Studio "Sample" section; defaults apply in Explore
 function areaSoundOpts() {
   const t = document.querySelector('#smp-type button.on');
-  return { type: t ? t.dataset.v : 'noise', root: +(ui('smp-root')?.value || 45) };
+  return { type: t ? t.dataset.v : 'noise', root: +(ui('smp-root')?.value || 36), cents: padCents() };
 }
 
 // One period (Lf samples, Lf a power of two) of the Area sound: the radial spectrum P(k), mapped to audio
 // frequencies, with random phases. 'pad' keeps only narrow resonances at the harmonics of the root note.
 // Returns a Float64Array with RMS 1. The result loops seamlessly every Lf samples.
+// Tuned pad band width: the Gaussian σ around each harmonic, in cents (log slider 0…1 → 2…600 cents)
+function padCents() { const el = ui('smp-bw'); return el ? 2 * Math.pow(300, +el.value) : 5; }
+const centsHz = (f, c) => f * (Math.pow(2, c / 1200) - 1);
 function areaPeriod(res, sr, Lf, opts = areaSoundOpts()) {
   const alpha = +ui('alpha').value;
   const { P, mpp, N, R } = res;
@@ -36,7 +39,7 @@ function areaPeriod(res, sr, Lf, opts = areaSoundOpts()) {
     if (r < 1 || r > R) continue;
     let comb = 1;
     if (opts.type === 'pad') {
-      const h = Math.max(1, Math.round(f / f0)), d = f - h * f0, bw = Math.max(0.8 * binHz, 0.003 * f);
+      const h = Math.max(1, Math.round(f / f0)), d = f - h * f0, bw = Math.max(0.8 * binHz, centsHz(h * f0, opts.cents));
       comb = Math.exp(-0.5 * (d / bw) ** 2);
       if (comb < 1e-3) continue;
     }

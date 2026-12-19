@@ -11,34 +11,58 @@
 </head>
 <body>
 <div id="app">
-  <div id="mapwrap"><div id="map"></div><div id="roi"></div><div id="ln-hint"></div></div>
+  <div id="mapwrap"><div id="map"></div><div id="roi"></div><div id="ln-hint"></div><div id="beatdock" class="beat"><div id="beatgrid"></div></div></div>
   <div id="panel">
     <div class="head">
       <div>
         <h1>Rumbles of the <span>Earth</span></h1>
-        <div class="sub explore">Hear the shapes of the Earth: zoom out for a deep rumble, zoom in for a bright hiss.</div>
-        <div class="sub studio">Spatial spectra of Earth fields as sound: one zoom level = s octaves.</div>
+        <div class="sub keys">Spatial spectra of Earth fields as sound.</div>
       </div>
-      <div class="modes" id="modes" title="Explore: simple. Studio: sound design and export for musicians.">
-        <button data-mode="explore" class="on">Explore</button><button data-mode="studio">Studio</button>
+      <div class="modes" id="modes" title="Explore → save sounds · Keys → play and shape them · Studio → make a beat">
+        <button data-mode="explore" class="on" title="Listen to the Earth and save the sounds you like">Explore</button><button data-mode="keys" title="Play and shape a sound on the keyboard">Keys</button><button data-mode="beat" title="Make a beat from your saved sounds">Studio</button>
       </div>
     </div>
 
     <div class="tabs" id="tabs"><button data-t="area" class="on" title="Listen to the square in the middle of the map">◼ Area</button><button data-t="line" title="Listen along a line across a landscape">╱ Line</button></div>
 
+    <div id="edit-banner" class="keys editbanner" hidden>
+      <span>Editing <b class="eb-name"></b> from your library</span>
+      <button id="eb-replace" title="Replace it in the library and in your beat">♥ Replace</button><button id="eb-new">Save as new</button><button id="eb-cancel" title="Stop editing">×</button>
+    </div>
+    <div class="keys kbdwrap">
+      <div class="kbdbar">
+        <div class="oct" title="Shift the keyboard (and the sample's root note) by an octave">
+          <button id="oct-down" aria-label="octave down" title="octave down (← key)">◀</button>
+          <span id="oct-label"></span>
+          <button id="oct-up" aria-label="octave up" title="octave up (→ key)">▶</button>
+        </div>
+        <div class="ln-seg area-only" id="smp-type"><button data-v="noise" class="on" title="the whole spatial spectrum of the place, as a rushing texture">Full spectrum</button><button data-v="pad" title="only the harmonics of the root note: the place's spectrum filtered into a tuned tone">Harmonics</button></div>
+        <button id="midi-btn" class="midibtn" title="Play with a MIDI keyboard (Chrome, Edge)">🎹 MIDI</button>
+        <span id="lnmode-keys"></span>
+        <div class="ln-seg line-only" id="ln-mode">
+          <button data-m="sweep" class="on" title="a point flies along the line; the pitch follows the land">Fly-over</button><button data-m="loop" title="the whole profile becomes one cycle of a waveform, tuned to the root note">Waveform</button><button data-m="tone" title="only one spatial rhythm of the line (the strongest, or the peak you click), with its natural beating">Rhythm</button>
+        </div>
+      </div>
+      <label id="bwrow" class="area-only" hidden title="Width of the band kept around each harmonic: narrow = clear tone, wide = breathy, towards the full spectrum">Width
+        <input id="smp-bw" type="range" min="0" max="1" step="0.001" value="0.1606"><span class="v" id="smp-bw_v"></span></label>
+      <label id="pmrow" class="area-only" hidden title="The square on the map filtered like the sound: only its harmonic wavelengths remain (contrast-stretched)">Show harmonics on the map <input id="pm-show" type="checkbox" checked style="flex:0"></label>
+      <div class="kbd" id="kbd"></div>
+      <div id="vol-keys"></div>
+    </div>
+
     <!-- ============================================================ AREA -->
     <div id="tab-area" class="tabpane">
-      <button id="play">▶ Listen</button>
-      <div id="astatus" class="studio">audio: off</div>
-      <div id="explain" class="explain"></div>
+      <button id="play" class="explore">▶ Listen</button>
+      <div id="astatus" hidden>audio: off</div>
+      <div id="explain" class="explain" hidden></div>
 
-      <div class="section">Listen to</div>
-      <div class="chips" id="fieldchips">
+      <div class="section explore">Listen to</div>
+      <div class="chips explore" id="fieldchips">
         <button data-f="rgb" class="on">🛰 Satellite image</button>
         <button data-f="lc">🌳 Land cover</button>
         <button data-f="lst">🌡 Temperature</button>
-        <button data-f="aef">🧠 AlphaEarth AI</button>
-        <button data-f="satclip">🌐 SatCLIP AI</button>
+        <button data-f="aef" title="AlphaEarth Foundations (Google DeepMind): an AI summary of every 10 m of land in 64 numbers">🧠 AlphaEarth</button>
+        <button data-f="satclip" title="SatCLIP (Microsoft): an AI encoding of every location on Earth, computed in your browser">🌐 SatCLIP</button>
       </div>
       <select id="field" hidden>
         <option value="rgb">Basemap pixels (RGB, live)</option>
@@ -49,7 +73,7 @@
       </select>
       <div class="row" id="aefrow" hidden>
         <button id="loadaef">⤓ Load AlphaEarth for this view</button>
-        <select id="aefbands" class="studio" style="flex:0 0 auto" title="Each band is a separate ~0.7 MB tile in the COG">
+        <select id="aefbands" class="keys" style="flex:0 0 auto" title="Each band is a separate ~0.7 MB tile in the COG">
           <option value="4">4 bands · ~3 MB</option>
           <option value="8" selected>8 bands · ~6 MB</option>
           <option value="16">16 bands · ~12 MB</option>
@@ -59,25 +83,24 @@
       <div id="fstatus" class="hint"></div>
       <div id="legend" class="legend"></div>
 
-      <div class="section">Go to</div>
-      <div class="tour" id="tour"></div>
+      <div class="section explore">Go to</div>
+      <div class="tour explore" id="tour"></div>
 
-      <div class="explore">
-        <div class="section">Sound fingerprint</div>
-        <canvas id="fp" class="plot" width="700" height="150"></canvas>
-        <div class="fp-axis"><span>deep · large shapes</span><span>high · fine details</span></div>
-      </div>
+      <div id="psd-explore"><div id="psdblock">
+        <div class="section">Power spectrum</div>
+        <canvas id="psd" class="plot" width="700" height="360"></canvas>
+      </div></div>
 
-      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><span class="v" id="vol_v"></span></label>
-      <div class="row">
-        <button id="wav">⬇ Save sound</button>
+      <div id="vol-explore"><label id="volrow">Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.6"><span class="v" id="vol_v"></span></label></div>
+      <div class="row explore">
+        <button class="libsave" title="Keep this sound in your library, to make a beat with it in Studio">♥ Save</button>
+        <button id="wav" title="Download this sound as a WAV file">⬇ WAV</button>
         <button class="sharebtn">🔗 Share this place</button>
       </div>
 
-      <details class="studio" open>
+      <details class="keys" open>
         <summary>Analysis</summary>
-        <div class="section">Radial power spectrum (log-log)</div>
-        <canvas id="psd" class="plot" width="700" height="360"></canvas>
+        <div id="psd-keys"></div>
         <div class="row">
           <canvas id="psd2d" class="plot" width="256" height="256" style="max-width:150px"></canvas>
           <div class="stats" id="stats"></div>
@@ -85,65 +108,60 @@
         <label id="opacityrow" hidden>Overlay opacity <input id="opacity" type="range" min="0" max="1" step="0.05" value="0.85"><span class="v" id="opacity_v"></span></label>
         <div class="section">Basemap</div>
         <select id="source">
-          <option value="esri">Esri World Imagery (XYZ tiles)</option>
-          <option value="s2">Sentinel-2 cloudless 2020 (EOX WMS)</option>
-          <option value="osm">OpenStreetMap (XYZ tiles)</option>
+          <option value="esri">Esri World Imagery</option>
+          <option value="s2">Sentinel-2 cloudless 2020</option>
+          <option value="osm">OpenStreetMap</option>
         </select>
       </details>
 
-      <details class="studio" open>
+      <details class="keys" open>
         <summary>Sound design</summary>
-        <label>Base pitch (Hz) <input id="base" type="range" min="20" max="300" step="5" value="40"><span class="v" id="base_v"></span></label>
-        <label>Pitch compression s <input id="comp" type="range" min="0.15" max="0.5" step="0.01" value="0.3"><span class="v" id="comp_v"></span></label>
-        <label>Whitening α <input id="alpha" type="range" min="0" max="3" step="0.1" value="1.5"><span class="v" id="alpha_v"></span></label>
-        <label>Loudness ∝ variance <input id="varloud" type="checkbox" checked style="flex:0"></label>
+        <label title="the pitch given to the largest scale, the whole Earth (~20,000 km)">Pitch of the whole Earth (Hz) <input id="base" type="range" min="20" max="300" step="5" value="40"><span class="v" id="base_v"></span></label>
+        <label title="how far one zoom step shifts the pitch">Octaves per zoom level <input id="comp" type="range" min="0.15" max="0.5" step="0.01" value="0.3"><span class="v" id="comp_v"></span></label>
+        <label title="boosts fine details relative to large shapes: left darker, right brighter">Tilt (dark ↔ bright) <input id="alpha" type="range" min="0" max="3" step="0.1" value="1.5"><span class="v" id="alpha_v"></span></label>
+        <label title="loudness follows how much the place varies">Uniform places sound quieter <input id="varloud" type="checkbox" checked style="flex:0"></label>
         <div class="hint">
           Pipeline: the square in the middle of the map → N×N×C field (basemap RGB, one-hot land cover, temperature, or
           64-d embeddings) → per-channel mean removal + Hann window → 2D FFT →
           power summed over channels → radial average P(k). Spatial frequency k (cycles/m) maps to audio as
-          f = f₀ · (k / 5·10⁻⁸ m⁻¹)<sup>s</sup> with f₀ = base pitch, so one zoom level shifts pitch by s octaves.
-          Sound = P(k)·k<sup>α</sup> as a spectrum with random phases, inverse FFT, looped.
+          f = f₀ · (k / 5·10⁻⁸ m⁻¹)<sup>s</sup> with f₀ = pitch of the whole Earth and s = octaves per zoom level.
+          Sound = P(k)·k<sup>α</sup> (α = tilt) as a spectrum with random phases, inverse FFT, looped; Harmonics keeps only Gaussian bands around the harmonics of the root.
         </div>
       </details>
     </div>
 
     <!-- ============================================================ LINE -->
     <div id="tab-line" class="tabpane" hidden>
-      <button id="ln-play">▶ Listen</button>
-      <div id="ln-status" class="hint" style="text-align:center;margin-top:-6px"></div>
+      <button id="ln-play" class="explore">▶ Listen</button>
+      <div id="lnmode-explore" class="explore lnmode-explore"></div>
+      <div id="ln-status" hidden></div>
 
-      <div class="section">Line</div>
-      <div class="ln-row">
-        <select id="ln-preset" style="flex:1"></select>
-        <button id="ln-draw">✎ Draw line</button>
-      </div>
-      <div class="ln-row"><span class="ln-muted">listen to</span>
-        <div class="ln-seg" id="ln-sig"><button data-s="elev" class="on">⛰ Elevation</button><button data-s="img" title="brightness of the selected basemap along the line">🛰 Image brightness</button></div></div>
-      <div class="hint explore">Draw a line across a landscape, or drag its ends. The shape of the land along the line becomes the shape of the sound wave.</div>
+      <div class="section explore">Listen to</div>
+      <div class="chips explore" id="ln-sig"><button data-s="elev" class="on">⛰ Elevation</button><button data-s="img" title="brightness of the selected basemap along the line">🛰 Satellite image</button><button data-s="aef" title="AlphaEarth embeddings along the line: uses data already loaded in the Area tab, otherwise loads it for the line">🧠 AlphaEarth</button></div>
+      <div class="section explore">Go to</div>
+      <div class="tour explore" id="ln-places"></div>
+      <div class="row explore"><button id="ln-draw">✎ Draw your own line</button></div>
+      <select id="ln-preset" hidden></select>
 
-      <div><div class="section"><span id="ln-plabel">Elevation profile</span> <small id="ln-pinfo"></small></div><canvas id="ln-prof" class="plot" style="height:130px"></canvas></div>
+      <div class="explore"><div class="section"><span id="ln-plabel">Elevation profile</span> <small id="ln-pinfo"></small></div><canvas id="ln-prof" class="plot" style="height:130px"></canvas></div>
 
-      <div class="row">
-        <button id="ln-wav">⬇ Save sound</button>
+      <div class="row explore">
+        <button class="libsave" title="Keep this sound in your library, to make a beat with it in Studio">♥ Save</button>
+        <button id="ln-wav" title="Download this sound as a WAV file">⬇ WAV</button>
         <button class="sharebtn">🔗 Share this line</button>
       </div>
 
-      <details class="studio" open>
-        <summary>Spectrum</summary>
-        <div class="section">Spatial spectrum <small>click a peak to isolate it</small></div>
+      <details class="keys" open>
+        <summary>Analysis</summary>
+        <div class="section">Power spectrum <small>click a peak to choose the rhythm</small></div>
         <canvas id="ln-spec" class="plot" style="height:130px"></canvas>
         <div class="ln-stats" id="ln-stats"></div>
       </details>
 
-      <details class="studio" open>
+      <details class="keys" open>
         <summary>Sound design</summary>
         <div class="ln-row" style="margin-bottom:8px">
-          <div class="ln-seg" id="ln-mode">
-            <button data-m="loop" class="on" title="the whole profile as one cycle of a waveform">Wave</button>
-            <button data-m="tone" title="only the selected spectral peak (with its natural beating)">Tone</button>
-            <button data-m="sweep" title="pitch follows elevation while travelling along the line">Sweep</button>
-          </div>
-          <label class="ln-muted">note <select id="ln-note"></select></label>
+          <select id="ln-note" hidden></select>
         </div>
         <div class="ln-row muted" style="margin-bottom:8px" hidden>
           <label>length <input type="range" id="ln-dur" min="0.5" max="10" step="0.5" value="3"> <b id="ln-durv" style="color:var(--text)">3 s</b></label>
@@ -154,13 +172,28 @@
       <div class="ln-muted" style="font-size:11px">Elevation: AWS Terrain Tiles (Mapzen; SRTM, GMTED2010, ETOPO1, USGS 3DEP and others), sampled at the finest tile level that fits the line.
         Exported WAV files carry the line's coordinates in their metadata.</div>
     </div>
-    <!-- ============================================================ SAMPLER (Studio, both tabs) -->
-    <details class="studio" id="sampler" open>
+    <!-- ============================================================ STUDIO: beat from saved sounds -->
+    <div class="beat beatpane">
+      <button id="bt-play">▶ Play loop</button>
+      <div class="ln-row bt-transport">
+        <label>BPM <input id="bt-bpm" type="number" min="40" max="240" step="1" value="120"></label>
+        <span class="bt-bars"><button id="bt-less" title="One bar less">−</button><b id="bt-barsv">1 bar</b><button id="bt-more" title="One bar more (the pattern is repeated)">+</button></span>
+        <button id="bt-clear" title="Remove all hits">Clear</button>
+      </div>
+      <button id="bt-demo" class="demobtn" title="A ready-made beat from five places on Earth (kick, snare, hi-hat, bass, melody)">★ Load the demo beat</button>
+      <div class="section">Selected sound</div>
+      <div id="bt-sel"></div>
+      <div class="section">Your sounds</div>
+      <div id="lib-list"></div>
+      <div class="section">Export</div>
+      <div class="row"><button id="bt-wav" title="The whole loop as one WAV file (loops seamlessly)">⬇ Beat (WAV)</button><button id="bt-daw" title="ZIP with a MIDI file (one track per row), the sounds and the rendered loop">⬇ For your DAW (ZIP)</button></div>
+      <div class="row"><button id="lib-export" title="All saved sounds (and the beat) as one file">⬇ Library backup</button><button id="lib-import">⤒ Import library</button></div>
+      <input id="lib-file" type="file" accept=".zip" hidden>
+    </div>
+    <!-- ============================================================ SAMPLE & EXPORT (Keys, both tabs, at the bottom) -->
+    <details class="keys" id="sampler" open>
       <summary>Sample &amp; export</summary>
-      <div class="ln-row area-only"><span class="ln-muted">sound</span>
-        <div class="ln-seg" id="smp-type"><button data-v="noise" class="on" title="the place's spectrum as shaped noise">Noise texture</button><button data-v="pad" title="the place's spectrum, filtered through the harmonics of the root note">Tuned pad</button></div></div>
-      <label class="area-only">Root note <select id="smp-root"></select></label>
-      <div class="ln-muted line-only">Root note = the note chosen under Sound design.</div>
+      <select id="smp-root" hidden></select>
       <div class="ln-row"><span class="ln-muted">length</span>
         <div class="ln-seg" id="smp-lenmode"><button data-v="sec" class="on">seconds</button><button data-v="bars">bars @ BPM</button></div></div>
       <label id="smp-secrow">Seconds <input id="smp-sec" type="range" min="0.5" max="30" step="0.5" value="4"><span class="v" id="smp-sec_v"></span></label>
@@ -180,9 +213,7 @@
       <label>Low-pass <input id="smp-cut" type="range" min="0" max="1" step="0.001" value="1"><span class="v" id="smp-cut_v"></span></label>
       <label>Resonance <input id="smp-q" type="range" min="0.5" max="12" step="0.1" value="0.7"><span class="v" id="smp-q_v"></span></label>
       <label>Format <select id="smp-fmt"><option value="48000/24">48 kHz · 24-bit</option><option value="44100/24">44.1 kHz · 24-bit</option><option value="44100/16">44.1 kHz · 16-bit</option></select></label>
-      <div class="section">Play it <small class="desk-only">computer keys A W S E D F T G Y H U J K</small></div>
-      <div class="kbd" id="kbd"></div>
-      <div class="row"><button id="smp-export">⬇ Export sample (WAV)</button></div>
+      <div class="row"><button class="libsave" title="Keep this sound (with these settings) in your library for Studio">♥ Save to library</button><button id="smp-export">⬇ Export sample (WAV)</button><button class="sharebtn">🔗 Share</button></div>
       <div class="hint">WAV files carry the root note and loop points (<code>smpl</code> chunk) and tempo (<code>acid</code> chunk), so Ableton Simpler, Logic Sampler, Kontakt and others map them across the keyboard and loop them automatically. Peak normalised to −1 dBFS.</div>
     </details>
     <div id="toast"></div>
@@ -200,6 +231,9 @@
 <script src="js/tabs.js"></script>
 <script src="js/explore.js"></script>
 <script src="js/sampler.js"></script>
+<script src="js/padmap.js"></script>
+<script src="js/beat.js"></script>
 <script src="js/state.js"></script>
+<script src="js/intro.js"></script>
 </body>
 </html>
