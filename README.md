@@ -28,6 +28,15 @@ Everything runs client-side in a single `index.html` — no build step, no backe
    `f = f0 · (k / 5e-8)^s`, so one zoom level shifts pitch by `s` octaves.
 4. The audio spectrum `P(k)·k^α` gets random phases and is inverse-FFT'd into a seamless loop.
 
+## Line tab
+
+The **Line** tab (`index.html#line`) samples a profile along a line you draw (2048 points, finest tile level that fits the line):
+either **elevation** (AWS Terrain Tiles) or the **brightness of the selected basemap** (for street grids, fields and rivers), and shows its 1D spatial spectrum.
+18 preset lines cover deserts, mountains and ice, fjords, rainforest, farmland and cities.
+The profile plays as one waveform cycle tuned so the selected spatial rhythm sounds at a chosen note (**Wave**),
+as only that rhythm (**Tone**), or as a pitch that follows elevation along the line (**Sweep**).
+Samples export as WAV files with the line's coordinates, length and wavelength in their metadata, plus an optional JSON file with the profile.
+
 ## Run locally
 
 ```sh
@@ -39,6 +48,7 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - Esri World Imagery — © Esri, Maxar, Earthstar Geographics
 - Sentinel-2 cloudless 2020 (WMS) — © EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)
 - OpenStreetMap tiles — © OpenStreetMap contributors
+- Elevation (Line tab) — AWS Terrain Tiles (Mapzen terrarium; SRTM, GMTED2010, ETOPO1, USGS 3DEP and others)
 - Land cover — Esri | Impact Observatory | Microsoft, Sentinel-2 10 m Land Use/Land Cover
 - Land surface temperature — NASA GIBS, MODIS Terra L3 monthly daytime LST
 - The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind (CC-BY 4.0),
