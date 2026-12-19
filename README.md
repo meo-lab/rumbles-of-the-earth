@@ -10,8 +10,18 @@ Everything runs client-side in a single `index.html` — no build step, no backe
 
 ## How it works
 
-1. The square in the middle of the map is resampled to a 256×256 multi-channel image
-   (currently RGB from satellite / WMS tiles; embeddings such as AlphaEarth are planned).
+1. The square in the middle of the map becomes an N×N×C field. Choose what to analyze:
+   - **Basemap pixels** (RGB, live while panning)
+   - **Land cover 2024** (8 classes one-hot, Esri/Impact Observatory ImageServer, raw class values)
+   - **Mean land surface temperature 2024** (12 monthly MODIS WMS images from NASA GIBS, decoded via
+     the GIBS colormap and averaged in the browser)
+   - **AlphaEarth embeddings 2024** (on demand: read straight from the Cloud-Optimized GeoTIFFs on
+     Source Cooperative with geotiff.js; the COGs store each of the 64 bands as separate tiles, so you
+     choose 4/8/16/64 bands). `data/aef_index/` is a per-UTM-zone tile index built from the official
+     `aef_index.csv`.
+   - **SatCLIP location embeddings** (computed live in a Web Worker: spherical harmonics L=40 → SIREN → 256-d,
+     ResNet50-L40 weights converted to fp16 in `data/satclip/`; matches the PyTorch model to cosine 1.000000).
+     SatCLIP is band-limited by construction, which is audible: zoomed in, it goes quiet.
 2. Per channel: mean removal, 2D Hann window, 2D FFT. Power is summed over channels
    (the trace of the cross-spectral matrix) and radially averaged to P(k).
 3. Spatial frequency k (cycles/m, corrected for Web Mercator scale) is mapped to audio frequency
@@ -29,5 +39,10 @@ python3 -m http.server 8000   # then open http://localhost:8000
 - Esri World Imagery — © Esri, Maxar, Earthstar Geographics
 - Sentinel-2 cloudless 2020 (WMS) — © EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)
 - OpenStreetMap tiles — © OpenStreetMap contributors
+- Land cover — Esri | Impact Observatory | Microsoft, Sentinel-2 10 m Land Use/Land Cover
+- Land surface temperature — NASA GIBS, MODIS Terra L3 monthly daytime LST
+- The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind (CC-BY 4.0),
+  mirrored as COGs by Taylor Geospatial Engine on Source Cooperative
+- SatCLIP — Klemmer et al. 2023, [microsoft/satclip](https://github.com/microsoft/satclip) (MIT licence)
 
 MEO Lab, University of Bonn.

@@ -1,0 +1,1 @@
+{"layers": [{"name": "layers.0.weight", "shape": [512, 1600]}, {"name": "layers.0.bias", "shape": [512]}, {"name": "layers.1.weight", "shape": [512, 512]}, {"name": "layers.1.bias", "shape": [512]}, {"name": "last_layer.weight", "shape": [256, 512]}, {"name": "last_layer.bias", "shape": [256]}], "L": 40, "w0_first": 30, "w0": 1}
