@@ -55,7 +55,7 @@ function explainArea(res) {
   else if (beta > 1.55) what = 'mixes large and small shapes here, so you hear a <b>rushing sound</b>';
   else what = 'is full of fine detail here, so you hear a <b>bright hiss</b>';
   if (loud >= 0.3 && loud < 0.5 && !(mode === 'satclip' && beta > 4)) what += ', and a quiet one, because little changes';
-  return `${name} ${what}. Pitch range right now: ${range}. Zoom out to go deeper, zoom in to go higher.`;
+  return `${name} ${what}. <span class="more">Pitch range right now: ${range}. </span>Zoom out to go deeper, zoom in to go higher.`;
 }
 
 // ---------------------------------------------------------------- sound fingerprint: what you hear, as bars
@@ -100,3 +100,19 @@ async function shareLink() {
   catch (e) { prompt('Copy this link:', url); }
 }
 document.querySelectorAll('.sharebtn').forEach(b => b.onclick = shareLink);
+
+// ---------------------------------------------------------------- phones
+const COARSE = matchMedia('(pointer: coarse)').matches;
+if (COARSE) {
+  // Studio sections start collapsed on phones, and AlphaEarth loads fewer bands (~3 MB instead of ~6 MB)
+  document.querySelectorAll('details.studio').forEach(d => d.open = false);
+  ui('aefbands').value = '4';
+}
+// MapLibre opens the compact attribution on load; on small screens it covers the map, so fold it
+function foldAttribution() {
+  if (innerWidth > 800) return;
+  const a = document.querySelector('.maplibregl-ctrl-attrib');
+  if (a) a.classList.remove('maplibregl-compact-show');
+}
+map.on('load', () => setTimeout(foldAttribution, 50));
+ui('source').addEventListener('change', () => setTimeout(foldAttribution, 300));

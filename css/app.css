@@ -107,3 +107,26 @@
     .head .sub { display:block !important; font-size:11px; }
     body.studio-mode .head .sub.explore, body:not(.studio-mode) .head .sub.studio { display:none !important; }
   }
+
+  /* ---------------------------------------------------------- phones: compact header, finger-sized targets */
+  @media (max-width: 800px) {
+    .head .sub { display:none !important; }            /* the explanation box says it better, and space is scarce */
+    h1 { font-size:17px; }
+    #panel { gap:9px; }
+    .tabs button { padding:7px; }
+    .explain { font-size:13px; padding:7px 9px; }
+    .explain .more { display:none; }
+    .maplibregl-ctrl-attrib.maplibregl-compact { font-size:10px; }
+  }
+  @media (pointer: coarse) {
+    .modes button { padding:9px 14px; font-size:13px; }
+    .chips button, .tour button { min-height:42px; padding:8px 13px; }
+    #panel select, #panel > .tabpane button:not(#play):not(#ln-play), .ln-seg button { min-height:42px; }
+    details > summary { padding:10px 0; font-size:13px; }
+    input[type=range] { height:36px; }
+  }
+  #ln-prof { touch-action: pan-y; }   /* horizontal drag scrubs along the line, vertical drag scrolls */
+  @media (max-width: 800px) {
+    /* frame the sticky Listen buttons so scrolled content doesn't peek around them */
+    #play, #ln-play { box-shadow: 0 0 0 9px var(--panel), 0 12px 14px rgba(0,0,0,.45) !important; }
+  }

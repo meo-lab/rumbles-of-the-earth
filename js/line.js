@@ -197,9 +197,9 @@ $('ln-spec').onclick = ev => { if (!S) return; const r = $('ln-spec').getBoundin
   const kx = Math.exp((x - pad) / (W - 2 * pad) * Math.log(S.kmax)); let best = S.peaks[0], bd = 1e9;
   for (let k = Math.max(2, Math.floor(kx * .85)); k <= Math.min(S.kmax - 1, Math.ceil(kx * 1.18)); k++) { const d = -S.P[k]; if (d < bd) { bd = d; best = k; } }
   sel = best; draw(); };
-$('ln-prof').onmousemove = ev => { if (!S) return; const r = $('ln-prof').getBoundingClientRect(); hoverI = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - r.left - 8) / (r.width - 16) * (N - 1))));
+$('ln-prof').onpointermove = ev => { if (!S) return; const r = $('ln-prof').getBoundingClientRect(); hoverI = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - r.left - 8) / (r.width - 16) * (N - 1))));
   cursor.setLngLat(S.pts[hoverI]).addTo(map); draw(); };
-$('ln-prof').onmouseleave = () => { hoverI = null; cursor.remove(); draw(); };
+$('ln-prof').onpointerleave = () => { hoverI = null; cursor.remove(); draw(); };
 
 // ---------- sound ----------
 let mode = 'loop';
